@@ -13,4 +13,5 @@ public interface StockPriceDAO extends JpaRepository<StockPrice, Long> {
     List<StockPrice> findByStockIdOrderByPriceDateAsc(Long stockId);
     List<StockPrice> findTop2ByStockIdOrderByPriceDateDesc(Long stockId);
     Optional<StockPrice> findByStockIdAndPriceDate(Long stockId, LocalDate priceDate);
+    List<StockPrice> findByStockIdAndPriceDateGreaterThanEqualOrderByPriceDateAsc(Long stockId, LocalDate priceDate);
 }

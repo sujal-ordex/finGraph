@@ -6,6 +6,7 @@ import com.fingraph.FinGraph.dao.StockPriceDAO;
 import com.fingraph.FinGraph.dto.*;
 import com.fingraph.FinGraph.entity.Stock;
 import com.fingraph.FinGraph.entity.StockPrice;
+import com.fingraph.FinGraph.error.AlphaVantageException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -87,7 +88,7 @@ public class StockService {
         StockQuoteDTO quote = null;
         try {
             quote = getCurrentQuote(stock);
-        } catch (com.fingraph.FinGraph.error.AlphaVantageException ex) {
+        } catch (AlphaVantageException ex) {
             System.err.println("Alpha Vantage rate limit for quote: " + ex.getMessage());
         }
 
@@ -156,7 +157,7 @@ public class StockService {
                 ? stock.getProviderSymbol() 
                 : stock.getSymbol();
             apiPrices = alphaVantageClient.getDailyTimeSeries(avSymbol);
-        } catch (com.fingraph.FinGraph.error.AlphaVantageException ex) {
+        } catch (AlphaVantageException ex) {
             System.err.println("Alpha Vantage rate limit or error: " + ex.getMessage());
         }
 

@@ -82,7 +82,7 @@ export default function Dashboard() {
     );
   }
 
-  const { portfolioValue, cashBalance, investedAmount, profitLoss, currentHoldings, recentTransactions, riskHighlights, finGraphHighlights, latestRecommendation } = dashboardData || {};
+  const { portfolioId, portfolioValue, cashBalance, investedAmount, profitLoss, currentHoldings, recentTransactions, riskHighlights, finGraphHighlights, latestRecommendation } = dashboardData || {};
 
   const hasHoldings = currentHoldings && currentHoldings.length > 0;
   const hasTransactions = recentTransactions && recentTransactions.length > 0;
@@ -116,8 +116,15 @@ export default function Dashboard() {
           <div className="space-y-6">
             {/* Risk Highlights */}
             <div className="bg-card rounded-lg border border-border shadow-sm p-6">
-              <h3 className="text-lg font-medium text-text mb-4 flex items-center gap-2">
-                <AlertTriangle className="h-5 w-5 text-primary" /> Risk Highlights
+              <h3 className="text-lg font-medium text-text mb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-5 w-5 text-primary" /> Risk Highlights
+                </div>
+                {portfolioId && (
+                  <Link to={`/portfolio/${portfolioId}/risk`} className="text-xs text-primary hover:underline font-normal">
+                    View Details
+                  </Link>
+                )}
               </h3>
               {riskHighlights ? (
                 <div>

@@ -7,6 +7,7 @@ import java.util.List;
 
 @Data
 public class DashboardResponseDTO {
+    private Long portfolioId;
     private BigDecimal portfolioValue = BigDecimal.ZERO;
     private BigDecimal cashBalance = BigDecimal.ZERO;
     private BigDecimal investedAmount = BigDecimal.ZERO;

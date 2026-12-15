@@ -8,8 +8,12 @@ import java.util.Optional;
 
 @Repository
 public interface StockDAO extends JpaRepository<Stock, Long> {
-    Optional<Stock> findBySymbol(String symbol);
-    Optional<Stock> findByProviderSymbol(String providerSymbol);
-    Optional<Stock> findBySymbolAndExchange(String symbol, String exchange);
-    java.util.List<Stock> findBySymbolContainingIgnoreCaseOrCompanyNameContainingIgnoreCase(String symbol, String companyName);
+	Optional<Stock> findBySymbol(String symbol);
+
+	Optional<Stock> findByProviderSymbol(String providerSymbol);
+
+	Optional<Stock> findBySymbolAndExchange(String symbol, String exchange);
+
+	java.util.List<Stock> findBySymbolContainingIgnoreCaseOrCompanyNameContainingIgnoreCase(String symbol,
+			String companyName);
 }

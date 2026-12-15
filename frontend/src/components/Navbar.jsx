@@ -27,6 +27,12 @@ export default function Navbar() {
               Explore
             </Link>
             <Link 
+              to="/portfolio" 
+              className={`${isActive('/portfolio') ? 'text-primary font-medium border-b-2 border-primary pb-1' : 'text-text-secondary hover:text-text transition-colors'}`}
+            >
+              Portfolio
+            </Link>
+            <Link 
               to="/dashboard" 
               className={`${isActive('/dashboard') ? 'text-primary font-medium border-b-2 border-primary pb-1' : 'text-text-secondary hover:text-text transition-colors'}`}
             >

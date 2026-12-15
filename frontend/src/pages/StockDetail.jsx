@@ -1,9 +1,11 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Activity, ArrowLeft, TrendingUp, TrendingDown, Building, Globe, DollarSign, AlertTriangle } from 'lucide-react';
+import { Activity, ArrowLeft, TrendingUp, TrendingDown, Building, Globe, DollarSign, AlertTriangle, Plus, Check } from 'lucide-react';
 import { getStockDetails, getStockHistory } from '../services/stocks';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import Navbar from '../components/Navbar';
+import { useCompare } from '../context/CompareContext';
+import TradeModal from '../components/portfolio/TradeModal';
 
 const formatPrice = (price, currencyCode = 'INR') => {
   if (price === undefined || price === null) return '--';
@@ -22,12 +24,19 @@ const formatPrice = (price, currencyCode = 'INR') => {
 
 export default function StockDetail() {
   const { symbol } = useParams();
+  const { compareList, addToCompare, removeFromCompare } = useCompare();
   
   const [details, setDetails] = useState(null);
   const [history, setHistory] = useState([]);
   
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+
+  const [tradeModal, setTradeModal] = useState({ isOpen: false, type: 'BUY', stock: null });
+  const [activePortfolio, setActivePortfolio] = useState(null);
+  const [fetchingPortfolio, setFetchingPortfolio] = useState(false);
+
+  // We import getPortfolios from portfolio.js later
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,6 +78,36 @@ export default function StockDetail() {
       controller.abort();
     };
   }, [symbol]);
+
+  const handleBuyClick = async () => {
+    if (!activePortfolio) {
+      setFetchingPortfolio(true);
+      try {
+        const { getPortfolios } = await import('../services/portfolio');
+        const ports = await getPortfolios();
+        if (ports && ports.length > 0) {
+          setActivePortfolio(ports[0]);
+          setTradeModal({
+            isOpen: true,
+            type: 'BUY',
+            stock: { symbol, currentPrice: details.quote.price }
+          });
+        } else {
+          alert("You don't have a portfolio yet. Please create one on the Portfolio page.");
+        }
+      } catch (err) {
+        alert("Failed to load portfolio: " + err.message);
+      } finally {
+        setFetchingPortfolio(false);
+      }
+    } else {
+      setTradeModal({
+        isOpen: true,
+        type: 'BUY',
+        stock: { symbol, currentPrice: details.quote.price }
+      });
+    }
+  };
 
   const chartData = useMemo(() => {
     if (!history || history.length === 0) return [];
@@ -139,20 +178,48 @@ export default function StockDetail() {
               </div>
             </div>
           </div>
-          <div className="text-left md:text-right">
+          <div className="text-left md:text-right flex flex-col md:items-end">
             <div className="text-4xl font-bold text-text mb-1">
               {formatPrice(quote.price, details.currency)}
             </div>
             {quote.change !== undefined && (
-              <div className={`text-lg font-medium flex items-center md:justify-end gap-2 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
+              <div className={`text-lg font-medium flex items-center gap-2 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
                 {isPositive ? <TrendingUp size={24} /> : <TrendingDown size={24} />}
                 <span>{isPositive ? '+' : ''}{quote.change.toFixed(2)}</span>
                 <span>({quote.changePercent})</span>
               </div>
             )}
-            <p className="text-text-secondary text-sm mt-1">
+            <p className="text-text-secondary text-sm mt-1 mb-4">
               Latest Trading Day: {quote.latestTradingDay || '--'}
             </p>
+            <div className="flex items-center gap-3">
+              <button 
+                onClick={handleBuyClick}
+                className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-6 py-2 rounded-lg font-bold transition-colors shadow-sm"
+              >
+                Buy
+              </button>
+              {compareList.includes(symbol) ? (
+                <button 
+                  onClick={() => removeFromCompare(symbol)}
+                  className="flex items-center gap-2 bg-secondary text-text px-4 py-2 rounded-lg font-medium transition-colors border border-border"
+                >
+                  <Check size={18} className="text-green-500" />
+                  <span>In Compare</span>
+                </button>
+              ) : (
+                <button 
+                  onClick={() => {
+                    const res = addToCompare(symbol);
+                    if (!res.success) alert(res.message);
+                  }}
+                  className="flex items-center gap-2 bg-primary hover:bg-primary/90 text-white px-4 py-2 rounded-lg font-medium transition-colors shadow-sm"
+                >
+                  <Plus size={18} />
+                  <span>Add to Compare</span>
+                </button>
+              )}
+            </div>
           </div>
         </div>
 
@@ -266,6 +333,22 @@ export default function StockDetail() {
         </div>
 
       </main>
+
+      {/* Trade Modal */}
+      {tradeModal.isOpen && activePortfolio && (
+        <TradeModal 
+          isOpen={tradeModal.isOpen}
+          onClose={() => setTradeModal({ ...tradeModal, isOpen: false })}
+          type={tradeModal.type}
+          stock={tradeModal.stock}
+          portfolioId={activePortfolio.id}
+          availableCash={activePortfolio.cashBalance}
+          ownedQuantity={tradeModal.ownedQuantity}
+          onSuccess={() => {
+            // Can optionally redirect or show toast
+          }}
+        />
+      )}
     </div>
   );
 }

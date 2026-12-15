@@ -4,7 +4,10 @@ import com.fingraph.FinGraph.dto.StockDetailDTO;
 import com.fingraph.FinGraph.dto.StockPriceDTO;
 import com.fingraph.FinGraph.dto.StockQuoteDTO;
 import com.fingraph.FinGraph.dto.StockSearchResponseDTO;
+import com.fingraph.FinGraph.dto.StockExploreResponseDTO;
+import com.fingraph.FinGraph.dto.StockCompareResponseDTO;
 import com.fingraph.FinGraph.service.StockService;
+import com.fingraph.FinGraph.service.StockCompareService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import lombok.extern.slf4j.Slf4j;
@@ -17,15 +20,17 @@ import java.util.List;
 public class StockController {
 
     private final StockService stockService;
+    private final StockCompareService stockCompareService;
 
-    public StockController(StockService stockService) {
+    public StockController(StockService stockService, StockCompareService stockCompareService) {
         this.stockService = stockService;
+        this.stockCompareService = stockCompareService;
     }
 
     @GetMapping("/explore")
-    public ResponseEntity<com.fingraph.FinGraph.dto.StockExploreResponseDTO> getExploreData() {
+    public ResponseEntity<StockExploreResponseDTO> getExploreData() {
         log.info("Entering getExploreData()");
-        com.fingraph.FinGraph.dto.StockExploreResponseDTO exploreData = stockService.getExploreData();
+        StockExploreResponseDTO exploreData = stockService.getExploreData();
         log.info("Exiting getExploreData()");
         return ResponseEntity.ok(exploreData);
     }
@@ -68,5 +73,15 @@ public class StockController {
         }
         log.info("Exiting getCurrentQuote() - No quote found for symbol: {}", symbol);
         return ResponseEntity.notFound().build();
+    }
+
+    @GetMapping("/compare")
+    public ResponseEntity<StockCompareResponseDTO> compareStocks(
+            @RequestParam List<String> symbols,
+            @RequestParam(required = false, defaultValue = "1Y") String period) {
+        log.info("Entering compareStocks() with symbols: {} and period: {}", symbols, period);
+        StockCompareResponseDTO response = stockCompareService.compareStocks(symbols, period);
+        log.info("Exiting compareStocks()");
+        return ResponseEntity.ok(response);
     }
 }

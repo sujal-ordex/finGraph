@@ -5,8 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fingraph.FinGraph.dto.StockPriceDTO;
 import com.fingraph.FinGraph.dto.StockQuoteDTO;
 import com.fingraph.FinGraph.dto.StockSearchResponseDTO;
+import com.fingraph.FinGraph.error.AlphaVantageException;
 import org.jspecify.annotations.Nullable;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpEntity;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestTemplate;
@@ -37,13 +41,13 @@ public class AlphaVantageClient {
 
     private @Nullable JsonNode fetchAndParse(String url) {
         try {
-            org.springframework.http.HttpHeaders headers = new org.springframework.http.HttpHeaders();
+            HttpHeaders headers = new HttpHeaders();
             headers.set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36");
-            org.springframework.http.HttpEntity<String> entity = new org.springframework.http.HttpEntity<>(headers);
+            HttpEntity<String> entity = new HttpEntity<>(headers);
             
             ResponseEntity<String> response = restTemplate.exchange(
                     url, 
-                    org.springframework.http.HttpMethod.GET, 
+                    HttpMethod.GET, 
                     entity, 
                     String.class
             );
@@ -60,13 +64,13 @@ public class AlphaVantageClient {
     private void checkErrors(JsonNode body) {
         if (body != null) {
             if (body.has("Information")) {
-                throw new com.fingraph.FinGraph.error.AlphaVantageException(body.get("Information").asText());
+                throw new AlphaVantageException(body.get("Information").asText());
             }
             if (body.has("Error Message")) {
-                throw new com.fingraph.FinGraph.error.AlphaVantageException(body.get("Error Message").asText());
+                throw new AlphaVantageException(body.get("Error Message").asText());
             }
             if (body.has("Note")) {
-                throw new com.fingraph.FinGraph.error.AlphaVantageException(body.get("Note").asText());
+                throw new AlphaVantageException(body.get("Note").asText());
             }
         }
     }

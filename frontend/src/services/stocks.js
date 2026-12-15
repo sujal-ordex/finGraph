@@ -63,3 +63,17 @@ export const getStockHistory = async (symbol, options = {}) => {
   }
   return response.json();
 };
+
+export const getCompareStocks = async (symbols, period = '1Y', options = {}) => {
+  const symbolsParam = Array.isArray(symbols) ? symbols.join(',') : symbols;
+  const response = await fetch(`${API_URL}/compare?symbols=${encodeURIComponent(symbolsParam)}&period=${encodeURIComponent(period)}`, {
+    method: 'GET',
+    headers: getAuthHeaders(),
+    signal: options.signal,
+  });
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData.message || 'Failed to load comparison data');
+  }
+  return response.json();
+};
