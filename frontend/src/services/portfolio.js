@@ -1,4 +1,6 @@
-const API_URL = 'http://localhost:8080/api/portfolios';
+import { API_BASE_URL } from '../config/api';
+
+const API_URL = `${API_BASE_URL}/api/portfolios`;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('token');
@@ -100,7 +102,7 @@ export const getRiskAnalysis = async (portfolioId, period = '1Y') => {
 };
 
 export const getFinGraphAnalysis = async (portfolioId, period = '1Y', correlationThreshold = 0.70) => {
-  const response = await fetch(`http://localhost:8080/api/v1/portfolios/${portfolioId}/fingraph?period=${period}&correlationThreshold=${correlationThreshold}`, {
+  const response = await fetch(`${API_BASE_URL}/api/v1/portfolios/${portfolioId}/fingraph?period=${period}&correlationThreshold=${correlationThreshold}`, {
     method: 'GET',
     headers: getAuthHeaders(),
   });

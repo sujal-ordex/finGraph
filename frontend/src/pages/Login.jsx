@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { Eye, EyeOff, Activity } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { login as loginService } from '../services/auth';
+import { API_BASE_URL } from '../config/api';
 
 export default function Login() {
   const [username, setUsername] = useState('');
@@ -133,7 +134,7 @@ export default function Login() {
             <div className="mt-6 grid grid-cols-2 gap-3">
               <div>
                 <a
-                  href="http://localhost:8080/oauth2/authorization/google"
+                  href={`${API_BASE_URL}/oauth2/authorization/google`}
                   className="flex w-full items-center justify-center gap-3 rounded-md border border-border bg-secondary py-2 px-4 text-sm font-medium text-text shadow-sm hover:bg-card focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background transition-colors"
                 >
                   <svg className="h-5 w-5" aria-hidden="true" viewBox="0 0 24 24">
@@ -160,7 +161,7 @@ export default function Login() {
 
               <div>
                 <a
-                  href="http://localhost:8080/oauth2/authorization/github"
+                  href={`${API_BASE_URL}/oauth2/authorization/github`}
                   className="flex w-full items-center justify-center gap-3 rounded-md border border-border bg-secondary py-2 px-4 text-sm font-medium text-text shadow-sm hover:bg-card focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background transition-colors"
                 >
                   <svg className="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">

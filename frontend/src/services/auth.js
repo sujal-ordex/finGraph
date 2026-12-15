@@ -1,4 +1,6 @@
-const API_URL = 'http://localhost:8080/auth'; // Replace with your actual backend URL
+import { API_BASE_URL } from '../config/api';
+
+const API_URL = `${API_BASE_URL}/auth`;
 
 export const login = async (username, password) => {
   const response = await fetch(`${API_URL}/login`, {

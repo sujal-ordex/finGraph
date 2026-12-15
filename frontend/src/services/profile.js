@@ -1,4 +1,6 @@
-const API_URL = 'http://localhost:8080/api/v1/profile';
+import { API_BASE_URL } from '../config/api';
+
+const API_URL = `${API_BASE_URL}/api/v1/profile`;
 
 const getAuthHeaders = () => {
   const token = localStorage.getItem('token');
