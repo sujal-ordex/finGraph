@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, ArrowLeft } from 'lucide-react';
 import { getCompareStocks } from '../services/stocks';
 import Navbar from '../components/Navbar';
 import { useCompare } from '../context/CompareContext';
@@ -11,15 +10,13 @@ import ComparisonTable from '../components/comparison/ComparisonTable';
 
 export default function StockCompare() {
   const { compareList } = useCompare();
-  
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [period, setPeriod] = useState('3M');
-  const [lastCompared, setLastCompared] = useState([]);
   const [hasCompared, setHasCompared] = useState(false);
 
-  // Determine if we need to show the empty state
   const isReadyToCompare = compareList.length >= 2;
 
   const handleCompare = async () => {
@@ -31,7 +28,6 @@ export default function StockCompare() {
       const response = await getCompareStocks(compareList, period);
       setData(response);
       setHasCompared(true);
-      setLastCompared([...compareList]);
     } catch (err) {
       setError(err.message || 'Unable to load comparison data. Please try again.');
     } finally {
@@ -39,7 +35,6 @@ export default function StockCompare() {
     }
   };
 
-  // If period changes, refetch if we already compared
   useEffect(() => {
     if (hasCompared && isReadyToCompare) {
       handleCompare();
@@ -48,107 +43,105 @@ export default function StockCompare() {
   }, [period]);
 
   return (
-    <div className="min-h-screen bg-background pb-12 font-sans">
+    <div className="min-vh-100 pb-5">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
-        {/* Header Section */}
-        <div className="mb-8">
-          <Link to="/explore" className="flex items-center gap-2 text-text-secondary hover:text-text transition-colors w-fit mb-4">
-            <ArrowLeft size={18} />
-            <span className="text-sm font-medium">Back to Explore</span>
+      <main className="container py-4">
+        <div className="mb-4">
+          <Link to="/explore" className="text-decoration-none text-muted small d-inline-block mb-2">
+            <i className="fa-solid fa-arrow-left me-1"></i> Back to Explore
           </Link>
-          <h1 className="text-3xl font-bold text-text">Compare Stocks</h1>
-          <p className="text-text-secondary text-lg mt-1">
+          <h2 className="fw-bold mb-1">Compare Stocks</h2>
+          <p className="text-muted mb-0">
             Compare performance, volatility and risk across stocks.
           </p>
         </div>
 
-        {/* Stock Selection & Controls */}
-        <div className="bg-card border border-border p-6 rounded-xl shadow-sm mb-8 flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-          <div className="flex-1 w-full">
-            <h2 className="text-sm font-semibold text-text mb-3">SELECT STOCKS</h2>
-            <StockSelector />
-          </div>
-          
-          <div className="flex flex-col sm:flex-row gap-4 lg:items-end">
-            <div>
-              <h2 className="text-sm font-semibold text-text mb-3">PERIOD</h2>
-              <div className="flex items-center gap-1 bg-secondary p-1 rounded-lg border border-border">
-                {['1M', '3M', '6M', '1Y'].map(p => (
-                  <button
-                    key={p}
-                    onClick={() => setPeriod(p)}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-colors ${period === p ? 'bg-primary text-white shadow-sm' : 'text-text-secondary hover:text-text'}`}
-                    disabled={loading}
-                  >
-                    {p}
-                  </button>
-                ))}
+        {/* Controls */}
+        <div className="fg-card p-4 mb-4">
+          <div className="row g-4 align-items-end">
+            <div className="col-lg-7">
+              <div className="small fw-semibold text-muted text-uppercase mb-2">
+                Select Stocks
               </div>
+              <StockSelector />
             </div>
-            <button 
-              onClick={handleCompare}
-              disabled={!isReadyToCompare || loading}
-              className={`px-6 py-2.5 rounded-lg font-semibold shadow-sm transition-colors flex items-center justify-center min-w-[160px] h-[42px] ${
-                !isReadyToCompare || loading 
-                  ? 'bg-secondary text-text-secondary cursor-not-allowed opacity-70' 
-                  : 'bg-primary text-white hover:bg-primary/90'
-              }`}
-            >
-              {loading ? (
-                <>
-                  <Activity className="h-5 w-5 animate-spin mr-2" />
-                  Analyzing...
-                </>
-              ) : 'Compare Stocks'}
-            </button>
+
+            <div className="col-lg-5 d-flex flex-column flex-sm-row justify-content-lg-end align-items-sm-end gap-3">
+              <div>
+                <div className="small fw-semibold text-muted text-uppercase mb-2">Period</div>
+                <div className="btn-group" role="group" aria-label="Comparison period">
+                  {['1M', '3M', '6M', '1Y'].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setPeriod(p)}
+                      disabled={loading}
+                      className={`btn btn-sm ${
+                        period === p ? 'btn-primary' : 'btn-outline-secondary'
+                      }`}
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleCompare}
+                disabled={!isReadyToCompare || loading}
+                className="btn btn-primary px-4"
+              >
+                {loading ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm me-2" role="status"></span>
+                    Analyzing...
+                  </>
+                ) : (
+                  'Compare Stocks'
+                )}
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Not enough stocks selected feedback */}
         {!isReadyToCompare && compareList.length === 1 && (
-          <div className="bg-yellow-500/10 border border-yellow-500/30 text-yellow-600 rounded-lg p-4 mb-8 flex items-center gap-3">
-            <AlertTriangle className="h-5 w-5 flex-shrink-0" />
-            <p>Select at least 2 stocks to compare.</p>
+          <div className="alert alert-warning d-flex align-items-center gap-2 mb-4" role="alert">
+            <i className="fa-solid fa-triangle-exclamation"></i>
+            <span>Select at least 2 stocks to compare.</span>
           </div>
         )}
 
-        {/* Empty State */}
         {!hasCompared && !loading && !error && (
-          <div className="text-center py-24 bg-card rounded-xl border border-border shadow-sm border-dashed">
-            <Activity className="h-16 w-16 text-primary/40 mx-auto mb-4" />
-            <h2 className="text-2xl font-bold text-text mb-2">Compare stocks</h2>
-            <p className="text-text-secondary max-w-md mx-auto">
+          <div className="fg-card p-5 text-center border-dashed">
+            <i className="fa-solid fa-scale-balanced fs-1 text-muted mb-3"></i>
+            <h5 className="fw-bold mb-2">Compare stocks</h5>
+            <p className="text-muted mb-0">
               Select at least two stocks to analyze their performance and risk.
             </p>
           </div>
         )}
 
-        {/* Error State */}
         {error && (
-          <div className="bg-red-500/10 border border-red-500/30 rounded-xl p-8 text-center mb-8">
-            <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-3" />
-            <h3 className="text-lg font-bold text-text mb-1">Comparison Failed</h3>
-            <p className="text-red-400">{error}</p>
+          <div className="alert alert-danger p-4 text-center mb-4" role="alert">
+            <i className="fa-solid fa-triangle-exclamation fs-3 mb-2"></i>
+            <h5 className="fw-bold">Comparison Failed</h5>
+            <p className="mb-0">{error}</p>
           </div>
         )}
 
-        {/* Results */}
         {hasCompared && !loading && !error && data?.stocks && (
-          <div className="animate-fade-in space-y-8">
-            {/* Comparison Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {data.stocks.map(stock => (
-                <StockComparisonCard key={stock.symbol} stock={stock} period={data.period} />
+          <div>
+            <div className="row g-3 mb-4">
+              {data.stocks.map((stock) => (
+                <div key={stock.symbol} className="col-md-6 col-lg-3">
+                  <StockComparisonCard stock={stock} period={data.period} />
+                </div>
               ))}
             </div>
 
-            {/* Chart */}
             <PriceComparisonChart stocks={data.stocks} />
-
-            {/* Table */}
             <ComparisonTable stocks={data.stocks} />
           </div>
         )}

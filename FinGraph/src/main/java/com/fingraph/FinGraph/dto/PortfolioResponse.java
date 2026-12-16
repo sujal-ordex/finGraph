@@ -11,6 +11,13 @@ import java.util.List;
 public class PortfolioResponse {
     private Long id;
     private String name;
+    private BigDecimal initialCapital;
     private BigDecimal cashBalance;
+    private BigDecimal investedAmount;
+    private BigDecimal holdingsMarketValue;
+    private BigDecimal totalValue;
+    private BigDecimal unrealizedPnl;
+    private BigDecimal realizedPnl;
+    private BigDecimal totalPnl;
     private List<PortfolioHoldingResponse> holdings;
 }

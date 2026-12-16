@@ -10,6 +10,13 @@ import java.math.BigDecimal;
 public class PortfolioHoldingResponse {
     private String symbol;
     private String name;
+    private String sector;
     private Integer quantity;
     private BigDecimal averageBuyPrice;
+    private BigDecimal currentPrice;
+    private BigDecimal investedValue;
+    private BigDecimal marketValue;
+    private BigDecimal unrealizedPnl;
+    private BigDecimal unrealizedPnlPercent;
+    private String latestTradingDay;
 }

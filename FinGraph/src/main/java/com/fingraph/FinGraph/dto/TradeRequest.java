@@ -1,6 +1,5 @@
 package com.fingraph.FinGraph.dto;
 
-import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,7 +16,9 @@ public class TradeRequest {
     @Min(value = 1, message = "Quantity must be at least 1")
     private Integer quantity;
 
-    @NotNull(message = "Price cannot be null")
-    @DecimalMin(value = "0.01", message = "Price must be greater than 0")
+    /**
+     * Ignored by the server: trade execution price is always determined
+     * authoritatively from the latest EOD close in MySQL.
+     */
     private BigDecimal price;
 }

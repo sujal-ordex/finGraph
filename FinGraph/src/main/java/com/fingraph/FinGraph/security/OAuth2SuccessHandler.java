@@ -47,22 +47,28 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         if (userOpt.isPresent()) {
             user = userOpt.get();
         } else {
-            // Find by email to link accounts if email exists (optional but good practice)
-            // If email is missing, generate a dummy one since DB requires non-null unique username/email
-            String usernameToSave = email != null && !email.isBlank() ? email : provider.toLowerCase() + "_" + providerSubject + "@fingraph.local";
+            // Find by email to link accounts if email exists
+            // If email is missing, generate a fallback since DB requires non-null unique username
+            String usernameToSave = email != null && !email.isBlank()
+                    ? email
+                    : provider.toLowerCase() + "_" + providerSubject + "@fingraph.local";
 
             Optional<User> existingEmailUser = userDAO.findByUsername(usernameToSave);
             if (existingEmailUser.isPresent()) {
-                // Link account or just use the existing one, but update provider info
                 user = existingEmailUser.get();
                 user.setAuthProvider(provider);
                 user.setProviderSubject(providerSubject);
+                if (user.getEmail() == null && email != null && !email.isBlank()) {
+                    user.setEmail(email);
+                }
                 userDAO.save(user);
             } else {
-                // Create new user
                 user = new User();
-                user.setUsername(usernameToSave); // maps to 'email' column
-                user.setPassword(null); // No password for OAuth users
+                user.setUsername(usernameToSave);
+                if (email != null && !email.isBlank()) {
+                    user.setEmail(email);
+                }
+                user.setPassword(null);
                 user.setAuthProvider(provider);
                 user.setProviderSubject(providerSubject);
                 user.setRole("USER");
@@ -71,10 +77,8 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
             }
         }
 
-        // Generate JWT
         String jwtToken = authUtil.generateAccessToken(user);
 
-        // Redirect to frontend with token
         String redirectUrl = frontendUrl + "/oauth2/redirect?token=" + jwtToken;
         getRedirectStrategy().sendRedirect(request, response, redirectUrl);
     }
@@ -96,7 +100,7 @@ public class OAuth2SuccessHandler extends SimpleUrlAuthenticationSuccessHandler 
         if ("GITHUB".equalsIgnoreCase(provider)) {
             Object loginObj = attributes.get("login");
             if (loginObj != null) {
-                return loginObj.toString() + "@github.local"; // Fallback for github
+                return loginObj.toString() + "@github.local";
             }
         }
         return null;

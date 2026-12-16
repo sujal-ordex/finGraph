@@ -37,7 +37,11 @@ public class StockCompareService {
             if (symbol == null || symbol.trim().isEmpty()) {
                 throw new IllegalArgumentException("Symbols cannot be empty.");
             }
-            if (!uniqueSymbols.add(symbol.trim().toUpperCase())) {
+            String cleaned = symbol.trim().toUpperCase();
+            if (cleaned.endsWith(".BSE")) cleaned = cleaned.substring(0, cleaned.length() - 4);
+            else if (cleaned.endsWith(".NS")) cleaned = cleaned.substring(0, cleaned.length() - 3);
+
+            if (!uniqueSymbols.add(cleaned)) {
                 throw new IllegalArgumentException("Duplicate symbols are not allowed: " + symbol);
             }
         }
@@ -50,26 +54,23 @@ public class StockCompareService {
         Map<String, Map<LocalDate, Double>> priceSeriesMap = new HashMap<>();
 
         for (String sym : uniqueSymbols) {
-            Stock stock = stockDAO.findByProviderSymbol(sym)
-                    .orElseGet(() -> stockDAO.findBySymbol(sym).orElse(null));
+            Stock stock = stockDAO.findBySymbol(sym)
+                    .orElseGet(() -> stockDAO.findByProviderSymbol(sym).orElse(null));
             if (stock == null) {
                 throw new IllegalArgumentException("Stock not found in database: " + sym);
             }
 
-            // Fetch 1Y data for 52-week high/low
             List<StockPrice> yearData = stockPriceDAO.findByStockIdAndPriceDateGreaterThanEqualOrderByPriceDateAsc(stock.getId(), oneYearAgo);
-            
-            // Filter data for the requested period for other metrics
-            List<StockPrice> periodData = yearData.stream()
-                    .filter(sp -> !sp.getPriceDate().isBefore(startDate))
-                    .collect(Collectors.toList());
+            List<StockPrice> periodData = stockPriceDAO.findByStockIdAndPriceDateGreaterThanEqualOrderByPriceDateAsc(stock.getId(), startDate);
 
             Map<LocalDate, Double> closePrices = periodData.stream()
-                    .filter(sp -> sp.getClosePrice() != null)
-                    .collect(Collectors.toMap(StockPrice::getPriceDate, StockPrice::getClosePrice, (a, b) -> a));
-            
-            priceSeriesMap.put(sym, closePrices);
+                    .filter(sp -> sp.getAdjustedClose() != null || sp.getClosePrice() != null)
+                    .collect(Collectors.toMap(
+                            StockPrice::getPriceDate,
+                            sp -> sp.getAdjustedClose() != null ? sp.getAdjustedClose() : sp.getClosePrice(),
+                            (a, b) -> a));
 
+            priceSeriesMap.put(sym, closePrices);
             stocksInfo.add(calculateMetrics(sym, stock.getCompanyName(), yearData, periodData));
         }
 
@@ -90,6 +91,7 @@ public class StockCompareService {
             case "6M": return now.minusMonths(6);
             case "1Y": return now.minusYears(1);
             case "2Y": return now.minusYears(2);
+            case "3Y": return now.minusYears(3);
             case "5Y": return now.minusYears(5);
             default: return now.minusYears(1);
         }
@@ -106,7 +108,7 @@ public class StockCompareService {
         if (yearData != null && !yearData.isEmpty()) {
             high52 = yearData.stream().map(StockPrice::getHighPrice).filter(Objects::nonNull).max(Double::compareTo).orElse(null);
             low52 = yearData.stream().map(StockPrice::getLowPrice).filter(Objects::nonNull).min(Double::compareTo).orElse(null);
-            
+
             if (high52 == null) {
                 high52 = yearData.stream().map(StockPrice::getClosePrice).filter(Objects::nonNull).max(Double::compareTo).orElse(null);
             }
@@ -117,10 +119,11 @@ public class StockCompareService {
 
         if (periodData != null && !periodData.isEmpty()) {
             currentPrice = periodData.get(periodData.size() - 1).getClosePrice();
-            Double startPrice = periodData.get(0).getClosePrice();
-            
-            if (startPrice != null && startPrice > 0 && currentPrice != null) {
-                periodReturn = ((currentPrice - startPrice) / startPrice) * 100.0;
+            Double startEffective = effectivePrice(periodData.get(0));
+            Double endEffective = effectivePrice(periodData.get(periodData.size() - 1));
+
+            if (startEffective != null && startEffective > 0 && endEffective != null) {
+                periodReturn = ((endEffective - startEffective) / startEffective) * 100.0;
             }
 
             List<Double> returns = new ArrayList<>();
@@ -128,7 +131,7 @@ public class StockCompareService {
             double currentMaxDrawdown = 0.0;
 
             for (int i = 0; i < periodData.size(); i++) {
-                Double close = periodData.get(i).getClosePrice();
+                Double close = effectivePrice(periodData.get(i));
                 if (close != null) {
                     if (maxPrice == null || close > maxPrice) {
                         maxPrice = close;
@@ -141,7 +144,7 @@ public class StockCompareService {
                     }
 
                     if (i > 0) {
-                        Double prevClose = periodData.get(i - 1).getClosePrice();
+                        Double prevClose = effectivePrice(periodData.get(i - 1));
                         if (prevClose != null && prevClose > 0) {
                             returns.add((close - prevClose) / prevClose);
                         }
@@ -154,7 +157,7 @@ public class StockCompareService {
                 double mean = returns.stream().mapToDouble(d -> d).average().orElse(0.0);
                 double variance = returns.stream().mapToDouble(d -> Math.pow(d - mean, 2)).sum() / (returns.size() - 1);
                 double stdDev = Math.sqrt(variance);
-                volatility = stdDev * Math.sqrt(252) * 100.0; 
+                volatility = stdDev * Math.sqrt(252) * 100.0;
             }
         }
 
@@ -168,6 +171,10 @@ public class StockCompareService {
                 .high52Week(round(high52))
                 .low52Week(round(low52))
                 .build();
+    }
+
+    private Double effectivePrice(StockPrice sp) {
+        return sp.getAdjustedClose() != null ? sp.getAdjustedClose() : sp.getClosePrice();
     }
 
     private Double round(Double val) {

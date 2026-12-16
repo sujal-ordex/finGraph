@@ -1,115 +1,83 @@
 import { useState, useEffect } from 'react';
-// Removed useAuth import
-import { searchStocks, getExploreData } from '../services/stocks';
-import { Activity, Search, AlertTriangle, TrendingUp, TrendingDown, Building2, Globe, ArrowRight, BarChart3, PieChart, Target, ShieldAlert } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
+import { searchStocks, getExploreData } from '../services/stocks';
 import Navbar from '../components/Navbar';
-
-function useDebounce(value, delay) {
-  const [debouncedValue, setDebouncedValue] = useState(value);
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value);
-    }, delay);
-    return () => clearTimeout(handler);
-  }, [value, delay]);
-  return debouncedValue;
-}
-
-const formatPrice = (price, currencyCode = 'INR') => {
-  if (price === undefined || price === null) return 'N/A';
-  const code = currencyCode || 'INR';
-  try {
-    return new Intl.NumberFormat('en-IN', {
-      style: 'currency',
-      currency: code,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    }).format(price);
-  } catch (e) {
-    return `${code} ${price.toFixed(2)}`;
-  }
-};
+import { formatCurrency } from '../utils/formatters';
 
 const StockCard = ({ stock, onClick }) => {
   const isPositive = (stock.changePercent || 0) >= 0;
   return (
-    <div 
-      onClick={() => onClick(stock.symbol)}
-      className="bg-card border border-border rounded-xl p-4 cursor-pointer hover:border-primary/50 hover:shadow-lg transition-all flex flex-col justify-between h-full group"
-    >
-      <div className="flex justify-between items-start mb-4">
+    <div className="col">
+      <div
+        onClick={() => onClick(stock.symbol)}
+        className="fg-card fg-card-hover p-3 h-100 d-flex flex-column justify-content-between"
+        style={{ cursor: 'pointer' }}
+      >
+        <div className="d-flex justify-content-between align-items-start mb-3">
+          <div className="min-w-0 pe-2">
+            <h6 className="fw-bold mb-1 text-truncate">{stock.symbol}</h6>
+            <p className="small text-muted mb-0 text-truncate" title={stock.companyName}>
+              {stock.companyName}
+            </p>
+            {stock.sector && (
+              <span className="badge bg-light text-secondary border mt-1" style={{ fontSize: '0.65rem' }}>
+                {stock.sector}
+              </span>
+            )}
+          </div>
+          <span
+            className={`badge ${
+              isPositive ? 'bg-success-subtle text-success' : 'bg-danger-subtle text-danger'
+            }`}
+          >
+            <i className={`fa-solid ${isPositive ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'}`}></i>
+          </span>
+        </div>
+
         <div>
-          <h3 className="text-lg font-bold text-text group-hover:text-primary transition-colors">{stock.symbol}</h3>
-          <p className="text-sm text-text-secondary truncate max-w-[120px]" title={stock.companyName}>{stock.companyName}</p>
-        </div>
-        <div className={`p-2 rounded-lg ${isPositive ? 'bg-green-500/10 text-green-500' : 'bg-red-500/10 text-red-500'}`}>
-          {isPositive ? <TrendingUp size={20} /> : <TrendingDown size={20} />}
+          <div className="fs-5 fw-bold">
+            {formatCurrency(stock.currentPrice, 'INR')}
+          </div>
+          <div className={`small fw-medium ${isPositive ? 'fg-gain' : 'fg-loss'}`}>
+            {isPositive ? '+' : ''}
+            {stock.change?.toFixed(2) || '0.00'} ({isPositive ? '+' : ''}
+            {stock.changePercent?.toFixed(2) || '0.00'}%)
+          </div>
         </div>
       </div>
+    </div>
+  );
+};
+
+const ResearchToolCard = ({ title, description, iconClass, to }) => (
+  <div className="col-sm-6">
+    <Link
+      to={to}
+      className="fg-card fg-card-hover p-3 h-100 d-flex flex-column justify-content-between text-decoration-none text-dark"
+    >
       <div>
-        <div className="text-xl font-bold text-text">
-          {formatPrice(stock.currentPrice, stock.currency)}
+        <div
+          className="bg-light border rounded d-inline-flex align-items-center justify-content-center mb-3"
+          style={{ width: '42px', height: '42px' }}
+        >
+          <i className={`${iconClass} text-primary-brand`}></i>
         </div>
-        <div className={`text-sm font-medium flex items-center gap-1 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
-          <span>{isPositive ? '+' : ''}{stock.change?.toFixed(2) || '0.00'}</span>
-          <span>({isPositive ? '+' : ''}{stock.changePercent?.toFixed(2) || '0.00'}%)</span>
-        </div>
+        <h6 className="fw-bold mb-1">{title}</h6>
+        <p className="small text-muted mb-3">{description}</p>
       </div>
-    </div>
-  );
-};
-
-const MarketIndexCard = ({ name, value, change, changePercent }) => {
-  const isPositive = (changePercent || 0) >= 0;
-  return (
-    <div className="bg-card border border-border rounded-xl p-5 hover:shadow-md transition-shadow">
-      <div className="text-text-secondary font-medium mb-1">{name}</div>
-      <div className="text-2xl font-bold text-text mb-2">{formatPrice(value, 'INR')}</div>
-      <div className={`text-sm font-medium flex items-center gap-1 ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
-        {isPositive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
-        <span>{isPositive ? '+' : ''}{change?.toFixed(2) || '0.00'}</span>
-        <span>({isPositive ? '+' : ''}{changePercent?.toFixed(2) || '0.00'}%)</span>
+      <div className="small fw-semibold text-primary-brand">
+        Open tool <i className="fa-solid fa-arrow-right ms-1"></i>
       </div>
-    </div>
-  );
-};
-
-const ResearchToolCard = ({ title, description, icon: Icon, to }) => (
-  <Link to={to} className="bg-card border border-border rounded-xl p-5 hover:border-primary/50 hover:shadow-lg transition-all group block h-full flex flex-col justify-between">
-    <div>
-      <div className="bg-secondary/50 w-12 h-12 rounded-lg flex items-center justify-center mb-4 group-hover:bg-primary/20 transition-colors">
-        <Icon className="text-primary" size={24} />
-      </div>
-      <h3 className="font-bold text-text mb-2 group-hover:text-primary transition-colors">{title}</h3>
-      <p className="text-sm text-text-secondary">{description}</p>
-    </div>
-    <div className="mt-4 flex items-center text-primary text-sm font-medium">
-      <span>Get started</span>
-      <ArrowRight size={16} className="ml-1 group-hover:translate-x-1 transition-transform" />
-    </div>
-  </Link>
+    </Link>
+  </div>
 );
-
-const MarketSectorCard = ({ name, changePercent }) => {
-  const isPositive = (changePercent || 0) >= 0;
-  return (
-    <div className="bg-card border border-border rounded-xl p-4 flex justify-between items-center hover:bg-secondary/30 transition-colors cursor-pointer">
-      <span className="font-medium text-text">{name}</span>
-      <span className={`text-sm font-bold ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
-        {isPositive ? '+' : ''}{changePercent?.toFixed(2) || '0.00'}%
-      </span>
-    </div>
-  );
-};
-
 
 export default function StockResearch() {
   const navigate = useNavigate();
-  
+
   const [keyword, setKeyword] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  
+
   const [searchResults, setSearchResults] = useState([]);
   const [isSearching, setIsSearching] = useState(false);
   const [searchError, setSearchError] = useState(null);
@@ -120,7 +88,7 @@ export default function StockResearch() {
 
   useEffect(() => {
     const controller = new AbortController();
-    
+
     const loadExploreData = async () => {
       setExploreLoading(true);
       try {
@@ -138,20 +106,20 @@ export default function StockResearch() {
         }
       }
     };
-    
+
     loadExploreData();
     return () => controller.abort();
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    
+
     const fetchResults = async () => {
       if (!searchQuery.trim()) {
         setSearchResults([]);
         return;
       }
-      
+
       setIsSearching(true);
       setSearchError(null);
       try {
@@ -169,7 +137,7 @@ export default function StockResearch() {
         }
       }
     };
-    
+
     fetchResults();
     return () => controller.abort();
   }, [searchQuery]);
@@ -186,192 +154,240 @@ export default function StockResearch() {
   const renderSection = (title, stocks) => {
     if (!stocks || stocks.length === 0) return null;
     return (
-      <div className="mb-10">
-        <h2 className="text-xl font-bold text-text mb-6 flex items-center">
-          {title}
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
-          {stocks.map(stock => (
+      <section className="mb-5">
+        <h5 className="fw-bold mb-3">{title}</h5>
+        <div className="row row-cols-1 row-cols-sm-2 row-cols-md-3 row-cols-lg-4 row-cols-xl-5 g-3">
+          {stocks.map((stock) => (
             <StockCard key={stock.symbol} stock={stock} onClick={handleStockClick} />
           ))}
         </div>
-      </div>
+      </section>
     );
   };
 
+  const sectors = exploreData?.sectors || [];
+
   return (
-    <div className="min-h-screen bg-background pb-12 font-sans">
+    <div className="min-vh-100 pb-5">
       <Navbar />
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
+      <main className="container py-4">
         {/* Market Overview */}
-        <div className="mb-10 animate-fade-in">
-          <h2 className="text-2xl font-bold text-text mb-6">Market Overview</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <MarketIndexCard 
-              name="NIFTY 50" 
-              value={exploreData?.marketIndices?.nifty?.value || 22514.65} 
-              change={exploreData?.marketIndices?.nifty?.change || 150.25} 
-              changePercent={exploreData?.marketIndices?.nifty?.changePercent || 0.67} 
-            />
-            <MarketIndexCard 
-              name="SENSEX" 
-              value={exploreData?.marketIndices?.sensex?.value || 74227.63} 
-              change={exploreData?.marketIndices?.sensex?.change || 555.45} 
-              changePercent={exploreData?.marketIndices?.sensex?.changePercent || 0.75} 
-            />
-          </div>
-        </div>
-
-        {/* Large Search Input */}
-        <div className="mb-10">
-          <form onSubmit={handleSearchSubmit} className="relative shadow-lg rounded-2xl overflow-hidden group border border-border focus-within:border-primary transition-colors flex bg-card">
-            <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-              <Search className="h-6 w-6 text-text-secondary group-focus-within:text-primary transition-colors" />
+        <section className="mb-4">
+          <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 mb-3">
+            <div>
+              <h4 className="fw-bold mb-0">NIFTY 50 Universe (NSE • EOD)</h4>
+              <p className="small text-muted mb-0">
+                End-of-day Indian equities stored locally in MySQL &bull; Simulated INR paper trading
+              </p>
             </div>
-            <input
-              type="text"
-              className="block w-full pl-14 pr-4 py-6 bg-transparent text-text placeholder-text-secondary focus:outline-none text-xl"
-              placeholder="Search stocks by symbol or company name... (Press Enter to search)"
-              value={keyword}
-              onChange={(e) => setKeyword(e.target.value)}
-            />
-            <button type="submit" className="px-8 py-6 bg-primary text-white font-semibold hover:bg-primary/90 transition-colors">
-              Search
-            </button>
+            <Link to="/market-graph" className="btn btn-outline-primary btn-sm">
+              <i className="fa-solid fa-circle-nodes me-1"></i> Explore NIFTY 50 Correlation Graph
+            </Link>
+          </div>
+
+          <div className="row g-3">
+            <div className="col-sm-6 col-lg-3">
+              <div className="fg-card p-3">
+                <div className="small text-muted fw-medium mb-1">Universe Coverage</div>
+                <div className="fs-4 fw-bold">{exploreData?.universeSize ?? 50} Stocks</div>
+                <div className="small text-muted">NSE NIFTY 50 (INR)</div>
+              </div>
+            </div>
+            <div className="col-sm-6 col-lg-3">
+              <div className="fg-card p-3">
+                <div className="small text-muted fw-medium mb-1">Latest EOD Session</div>
+                <div className="fs-4 fw-bold">{exploreData?.latestTradingDay || '--'}</div>
+                <div className="small text-muted">Official NSE Bhavcopy</div>
+              </div>
+            </div>
+            <div className="col-sm-6 col-lg-3">
+              <div className="fg-card p-3">
+                <div className="small text-muted fw-medium mb-1">Advancers</div>
+                <div className="fs-4 fw-bold fg-gain">{exploreData?.advancers ?? '--'}</div>
+                <div className="small text-muted">Closed positive vs prior EOD</div>
+              </div>
+            </div>
+            <div className="col-sm-6 col-lg-3">
+              <div className="fg-card p-3">
+                <div className="small text-muted fw-medium mb-1">Decliners</div>
+                <div className="fs-4 fw-bold fg-loss">{exploreData?.decliners ?? '--'}</div>
+                <div className="small text-muted">Closed negative vs prior EOD</div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Search Input */}
+        <section className="mb-4">
+          <form onSubmit={handleSearchSubmit}>
+            <div className="input-group input-group-lg">
+              <span className="input-group-text bg-white text-muted">
+                <i className="fa-solid fa-magnifying-glass"></i>
+              </span>
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Search NIFTY 50 by symbol, company name, or sector (e.g. TCS, HDFC, Information Technology)..."
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  className="btn btn-outline-secondary"
+                  onClick={() => {
+                    setKeyword('');
+                    setSearchQuery('');
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <button type="submit" className="btn btn-primary px-4 fw-medium">
+                Search
+              </button>
+            </div>
           </form>
-        </div>
+        </section>
 
         {/* Search Results */}
         {searchQuery.trim() && (
-          <div className="bg-card rounded-2xl border border-border shadow-xl overflow-hidden mb-12">
-            <div className="p-5 bg-secondary/20 border-b border-border flex justify-between items-center">
-              <h2 className="font-semibold text-text text-lg">Search Results</h2>
-              <span className="text-sm text-text-secondary">"{searchQuery}"</span>
+          <section className="fg-card overflow-hidden mb-5">
+            <div className="px-4 py-3 bg-light border-bottom d-flex justify-content-between align-items-center">
+              <h6 className="fw-bold mb-0">Search Results</h6>
+              <span className="small text-muted">"{searchQuery}"</span>
             </div>
-            
+
             {isSearching && (
-              <div className="flex flex-col items-center justify-center p-12">
-                <Activity className="h-8 w-8 text-primary animate-spin mb-3" />
-                <p className="text-text-secondary">Searching the markets...</p>
+              <div className="p-5 text-center">
+                <div className="spinner-border text-primary mb-2" role="status"></div>
+                <p className="text-muted small mb-0">Searching NIFTY 50 universe...</p>
               </div>
             )}
 
             {!isSearching && searchError && (
-              <div className="p-12 text-center">
-                <AlertTriangle className="h-10 w-10 text-red-500 mx-auto mb-3" />
-                <p className="text-red-500 font-medium">{searchError}</p>
+              <div className="p-5 text-center text-danger">
+                <i className="fa-solid fa-triangle-exclamation fs-3 mb-2"></i>
+                <p className="mb-0 fw-medium">{searchError}</p>
               </div>
             )}
 
             {!isSearching && !searchError && searchResults.length === 0 && (
-              <div className="p-12 text-center text-text-secondary">
-                No stocks found matching your query. Try a different symbol or name.
+              <div className="p-5 text-center text-muted">
+                No NIFTY 50 stocks found matching "{searchQuery}".
               </div>
             )}
 
             {!isSearching && !searchError && searchResults.length > 0 && (
-              <ul className="divide-y divide-border">
+              <div className="list-group list-group-flush">
                 {searchResults.map((stock, idx) => (
-                  <li 
+                  <button
                     key={`${stock.symbol}-${idx}`}
-                    className="hover:bg-secondary/40 transition-colors cursor-pointer p-5 flex items-center justify-between group"
+                    type="button"
                     onClick={() => handleStockClick(stock.symbol)}
+                    className="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-3 px-4"
                   >
-                    <div className="flex items-center gap-4">
-                      <div className="bg-primary/10 p-3 rounded-xl group-hover:bg-primary/20 transition-colors">
-                        <Building2 className="h-6 w-6 text-primary" />
+                    <div className="d-flex align-items-center gap-3">
+                      <div className="bg-light border rounded p-2 text-primary-brand">
+                        <i className="fa-regular fa-building"></i>
                       </div>
-                      <div>
-                        <h3 className="font-bold text-text text-lg group-hover:text-primary transition-colors">{stock.symbol}</h3>
-                        <p className="text-text-secondary">{stock.companyName}</p>
+                      <div className="text-start">
+                        <div className="fw-bold">{stock.symbol}</div>
+                        <div className="small text-muted">{stock.companyName}</div>
                       </div>
                     </div>
-                    <div className="text-right flex flex-col items-end">
-                      <div className="flex items-center gap-2 bg-secondary/50 px-3 py-1 rounded-full text-xs font-medium text-text-secondary mb-1">
-                        <Globe className="h-3 w-3" /> {stock.exchange || 'Market'}
-                      </div>
-                      <span className="text-sm text-text-secondary">{stock.currency || 'USD'}</span>
+                    <div className="text-end">
+                      {stock.sector && (
+                        <span className="badge bg-light text-dark border me-2">{stock.sector}</span>
+                      )}
+                      <span className="badge bg-light text-dark border mb-1">
+                        {stock.exchange || 'NSE'} &bull; {stock.currency || 'INR'}
+                      </span>
                     </div>
-                  </li>
+                  </button>
                 ))}
-              </ul>
+              </div>
             )}
-          </div>
+          </section>
         )}
 
         {/* Explore Sections */}
         {!searchQuery.trim() && (
           <>
             {exploreLoading ? (
-              <div className="flex flex-col items-center justify-center py-32">
-                <Activity className="h-12 w-12 text-primary animate-spin mb-4" />
-                <p className="text-text-secondary text-xl font-medium">Discovering opportunities...</p>
+              <div className="py-5 text-center">
+                <div className="spinner-border text-primary mb-3" role="status"></div>
+                <p className="text-muted">Loading NIFTY 50 market snapshot...</p>
               </div>
             ) : exploreError ? (
-              <div className="flex flex-col items-center justify-center py-20 text-center bg-card rounded-2xl border border-border">
-                <AlertTriangle className="h-12 w-12 text-red-500 mb-4" />
-                <p className="text-text font-bold text-xl mb-2">Failed to load market data</p>
-                <p className="text-text-secondary max-w-md">{exploreError}</p>
+              <div className="fg-card p-5 text-center">
+                <i className="fa-solid fa-triangle-exclamation text-danger fs-1 mb-3"></i>
+                <h5 className="fw-bold">Failed to load market data</h5>
+                <p className="text-muted mb-0">{exploreError}</p>
               </div>
             ) : exploreData ? (
-              <div className="animate-fade-in space-y-12">
-                
-                {renderSection('Popular Stocks', exploreData.popularStocks)}
-                
-                {renderSection('Top Gainers', exploreData.topGainers)}
-                {renderSection('Top Losers', exploreData.topLosers)}
-                
-                {renderSection('Most Active', exploreData.mostActive)}
+              <div>
+                {renderSection('Top Gainers (EOD)', exploreData.topGainers)}
+                {renderSection('Top Losers (EOD)', exploreData.topLosers)}
+                {renderSection('Most Active by Volume', exploreData.mostActive)}
+                {renderSection('NIFTY 50 Sample Universe', exploreData.popularStocks)}
 
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-12">
-                  <div className="lg:col-span-1">
-                    <h2 className="text-xl font-bold text-text mb-6">Market Sectors</h2>
-                    <div className="grid grid-cols-1 gap-3">
-                      {(exploreData.sectors || [
-                        { name: 'Technology', changePercent: 1.24 },
-                        { name: 'Financial Services', changePercent: -0.45 },
-                        { name: 'Healthcare', changePercent: 0.85 },
-                        { name: 'Consumer Cyclical', changePercent: 2.10 },
-                        { name: 'Energy', changePercent: -1.20 },
-                      ]).map((sector, i) => (
-                        <MarketSectorCard key={i} name={sector.name} changePercent={sector.changePercent} />
-                      ))}
+                <div className="row g-4 mt-2">
+                  <div className="col-lg-5">
+                    <h5 className="fw-bold mb-3">NSE Sectors (Equal-Weight EOD Change)</h5>
+                    <div className="d-flex flex-column gap-2">
+                      {sectors.map((sector, i) => {
+                        const isPos = (sector.changePercent || 0) >= 0;
+                        return (
+                          <div
+                            key={i}
+                            className="fg-card px-3 py-2 d-flex justify-content-between align-items-center"
+                          >
+                            <div>
+                              <span className="fw-medium">{sector.name}</span>
+                              <span className="small text-muted ms-2">({sector.stockCount})</span>
+                            </div>
+                            <span className={`small fw-bold ${isPos ? 'fg-gain' : 'fg-loss'}`}>
+                              {isPos ? '+' : ''}
+                              {sector.changePercent?.toFixed(2) || '0.00'}%
+                            </span>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
-                  
-                  <div className="lg:col-span-2">
-                    <h2 className="text-xl font-bold text-text mb-6">Research Tools</h2>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                      <ResearchToolCard 
-                        title="Stock Research" 
-                        description="Deep dive into financial statements, ratios, and historical performance."
-                        icon={BarChart3}
-                        to="/explore"
+
+                  <div className="col-lg-7">
+                    <h5 className="fw-bold mb-3">Graph &amp; Portfolio Tools</h5>
+                    <div className="row g-3">
+                      <ResearchToolCard
+                        title="NIFTY 50 Market Graph"
+                        description="Explore the 50-stock Minimum Spanning Tree coloured by NSE sector, Brandes hubs, Dijkstra paths, and 3Y rolling MSTs."
+                        iconClass="fa-solid fa-circle-nodes"
+                        to="/market-graph"
                       />
-                      <ResearchToolCard 
-                        title="Portfolio Analysis" 
-                        description="Analyze your holdings, diversification, and overall performance."
-                        icon={PieChart}
-                        to="/dashboard"
+                      <ResearchToolCard
+                        title="Compare Stocks"
+                        description="Side-by-side return, volatility, drawdown, and pairwise correlation matrix for 2–4 NSE equities."
+                        iconClass="fa-solid fa-scale-balanced"
+                        to="/compare"
                       />
-                      <ResearchToolCard 
-                        title="Risk Analysis" 
-                        description="Assess the risk profile and volatility of your investments."
-                        icon={ShieldAlert}
-                        to="/dashboard"
+                      <ResearchToolCard
+                        title="Paper Trading Portfolio"
+                        description="Buy and sell NIFTY 50 stocks at server-enforced EOD prices with realised and unrealised P&L tracking."
+                        iconClass="fa-solid fa-briefcase"
+                        to="/portfolio"
                       />
-                      <ResearchToolCard 
-                        title="FinGraph Analysis" 
-                        description="Identify hidden correlations and systemic risks in your portfolio."
-                        icon={Target}
+                      <ResearchToolCard
+                        title="Portfolio Dashboard"
+                        description="Unified summary of portfolio valuation, Sharpe ratio, risk metrics, and hidden correlation concentration."
+                        iconClass="fa-solid fa-gauge"
                         to="/dashboard"
                       />
                     </div>
                   </div>
                 </div>
-
               </div>
             ) : null}
           </>

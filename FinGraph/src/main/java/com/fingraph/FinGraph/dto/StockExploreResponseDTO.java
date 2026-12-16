@@ -12,4 +12,9 @@ public class StockExploreResponseDTO {
     private List<StockCardDTO> topGainers;
     private List<StockCardDTO> topLosers;
     private List<StockCardDTO> mostActive;
+    private List<SectorSummaryDTO> sectors;
+    private String latestTradingDay;
+    private int universeSize;
+    private int advancers;
+    private int decliners;
 }

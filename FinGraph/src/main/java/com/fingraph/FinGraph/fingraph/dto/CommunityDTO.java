@@ -9,7 +9,11 @@ import java.util.List;
 public class CommunityDTO {
     private int communityId;
     private List<String> stocks;
+    private List<String> portfolioStocks;
     private int stockCount;
+    private int portfolioStockCount;
     private double portfolioExposure;
     private String concentrationLevel;
+    private String concentrationType; // "COMMUNITY" (>=2 holdings) or "SINGLE_STOCK" (1 holding)
+    private String dominantSector;
 }

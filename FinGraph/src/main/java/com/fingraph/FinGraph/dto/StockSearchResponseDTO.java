@@ -8,6 +8,7 @@ import lombok.Data;
 public class StockSearchResponseDTO {
     private String symbol;
     private String companyName;
+    private String sector;
     private String exchange;
     private String currency;
     private String region;

@@ -30,8 +30,15 @@ public class Portfolio {
     @Column(nullable = false)
     private String name;
 
+    @Column(name = "initial_capital", precision = 19, scale = 4)
+    private BigDecimal initialCapital;
+
     @Column(name = "cash_balance", nullable = false, precision = 19, scale = 4)
     private BigDecimal cashBalance;
+
+    @Builder.Default
+    @Column(name = "realized_pnl", precision = 19, scale = 4)
+    private BigDecimal realizedPnl = BigDecimal.ZERO;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

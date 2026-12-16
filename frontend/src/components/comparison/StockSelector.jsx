@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Plus, X, AlertCircle } from 'lucide-react';
 import { searchStocks } from '../../services/stocks';
 import { useCompare } from '../../context/CompareContext';
 
@@ -26,11 +25,11 @@ export default function StockSelector() {
       if (keyword.trim().length > 0) {
         setIsSearching(true);
         searchStocks(keyword)
-          .then(data => {
+          .then((data) => {
             setResults(data);
             setIsOpen(true);
           })
-          .catch(err => console.error("Search failed:", err))
+          .catch((err) => console.error('Search failed:', err))
           .finally(() => setIsSearching(false));
       } else {
         setResults([]);
@@ -51,70 +50,90 @@ export default function StockSelector() {
   };
 
   return (
-    <div className="w-full max-w-2xl">
-      <div className="relative" ref={dropdownRef}>
-        <div className="relative flex items-center bg-card border border-border rounded-xl focus-within:border-primary transition-colors overflow-hidden">
-          <Search className="h-5 w-5 text-text-secondary ml-4" />
+    <div style={{ maxWidth: '600px' }}>
+      <div className="position-relative" ref={dropdownRef}>
+        <div className="input-group">
+          <span className="input-group-text bg-white text-muted">
+            <i className="fa-solid fa-magnifying-glass"></i>
+          </span>
           <input
             type="text"
-            className="w-full bg-transparent border-none px-4 py-3 text-text placeholder-text-secondary focus:outline-none"
+            className="form-control"
             placeholder="Search stocks to compare..."
             value={keyword}
             onChange={(e) => setKeyword(e.target.value)}
-            onFocus={() => { if (results.length > 0) setIsOpen(true); }}
+            onFocus={() => {
+              if (results.length > 0) setIsOpen(true);
+            }}
             disabled={compareList.length >= 4}
           />
         </div>
 
         {isOpen && results.length > 0 && (
-          <div className="absolute z-10 w-full mt-2 bg-card border border-border rounded-xl shadow-xl max-h-60 overflow-y-auto">
+          <div
+            className="list-group position-absolute w-100 mt-1 shadow-sm overflow-auto"
+            style={{ zIndex: 1030, maxHeight: '240px' }}
+          >
             {results.map((stock) => (
-              <div
+              <button
                 key={stock.symbol}
+                type="button"
                 onClick={() => handleSelect(stock.symbol)}
-                className="flex items-center justify-between px-4 py-3 hover:bg-secondary cursor-pointer border-b border-border last:border-b-0"
+                className="list-group-item list-group-item-action d-flex justify-content-between align-items-center"
               >
-                <div>
-                  <div className="font-bold text-text">{stock.symbol}</div>
-                  <div className="text-sm text-text-secondary truncate">{stock.companyName}</div>
+                <div className="text-start">
+                  <div className="fw-bold">{stock.symbol}</div>
+                  <div className="small text-muted text-truncate">{stock.companyName}</div>
                 </div>
-                <button className="text-primary hover:text-primary/80">
-                  <Plus size={20} />
-                </button>
-              </div>
+                <i className="fa-solid fa-plus text-primary-brand"></i>
+              </button>
             ))}
           </div>
         )}
-        
+
         {isSearching && (
-          <div className="absolute z-10 w-full mt-2 bg-card border border-border rounded-xl shadow-xl p-4 text-center text-text-secondary">
+          <div
+            className="position-absolute w-100 mt-1 bg-white border rounded p-3 text-center text-muted small shadow-sm"
+            style={{ zIndex: 1030 }}
+          >
             Searching...
           </div>
         )}
 
         {isOpen && !isSearching && keyword.trim().length > 0 && results.length === 0 && (
-          <div className="absolute z-10 w-full mt-2 bg-card border border-border rounded-xl shadow-xl p-4 text-center text-text-secondary">
+          <div
+            className="position-absolute w-100 mt-1 bg-white border rounded p-3 text-center text-muted small shadow-sm"
+            style={{ zIndex: 1030 }}
+          >
             No stocks found.
           </div>
         )}
       </div>
 
       {compareList.length > 0 && (
-        <div className="flex flex-wrap gap-3 mt-4">
-          {compareList.map(sym => (
-            <div key={sym} className="flex items-center gap-2 bg-secondary border border-border px-4 py-2 rounded-lg shadow-sm">
-              <span className="font-bold text-text">{sym}</span>
-              <button onClick={() => removeFromCompare(sym)} className="text-text-secondary hover:text-red-500 transition-colors">
-                <X size={16} />
+        <div className="d-flex flex-wrap gap-2 mt-3">
+          {compareList.map((sym) => (
+            <span
+              key={sym}
+              className="badge bg-light text-dark border d-inline-flex align-items-center gap-2 px-3 py-2 fw-semibold"
+            >
+              {sym}
+              <button
+                type="button"
+                onClick={() => removeFromCompare(sym)}
+                className="btn btn-link btn-sm text-muted p-0"
+                aria-label={`Remove ${sym}`}
+              >
+                <i className="fa-solid fa-xmark"></i>
               </button>
-            </div>
+            </span>
           ))}
         </div>
       )}
-      
+
       {compareList.length >= 4 && (
-        <div className="flex items-center gap-2 text-yellow-500 mt-2 text-sm">
-          <AlertCircle size={16} />
+        <div className="text-warning small mt-2 d-flex align-items-center gap-1">
+          <i className="fa-solid fa-triangle-exclamation"></i>
           <span>Maximum of 4 stocks allowed.</span>
         </div>
       )}

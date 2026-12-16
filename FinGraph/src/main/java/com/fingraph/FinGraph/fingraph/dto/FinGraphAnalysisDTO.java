@@ -11,8 +11,13 @@ public class FinGraphAnalysisDTO {
     private String period;
     private int stocksAnalyzed;
     private double correlationThreshold;
+    private double averageCorrelation;
+    private double totalMstDistance;
     private List<CorrelationMatrixRowDTO> correlationMatrix;
     private List<MstEdgeDTO> mstEdges;
+    private List<GraphNodeMetricsDTO> nodeMetrics;
     private List<CommunityDTO> communities;
+    private List<CommunityDTO> girvanNewmanCommunities;
     private boolean hiddenConcentrationDetected;
+    private boolean singleStockConcentrationDetected;
 }

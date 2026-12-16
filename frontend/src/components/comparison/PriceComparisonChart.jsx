@@ -7,12 +7,11 @@ import {
   CartesianGrid,
   Tooltip,
   Legend,
-  ResponsiveContainer
+  ResponsiveContainer,
 } from 'recharts';
 import { getStockHistory } from '../../services/stocks';
-import { Activity } from 'lucide-react';
 
-const COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444'];
+const COLORS = ['#387ed1', '#16a34a', '#d97706', '#dc3545'];
 
 export default function PriceComparisonChart({ stocks }) {
   const [chartData, setChartData] = useState([]);
@@ -37,34 +36,35 @@ export default function PriceComparisonChart({ stocks }) {
 
         if (!isMounted) return;
 
-        // Merge histories by date and calculate percentage change
         const dateMap = {};
         const basePrices = {};
-        
-        histories.forEach(h => {
+
+        histories.forEach((h) => {
           if (h.data.length > 0) {
-            // Assume data is sorted by date ascending, or sort it first
-            const sortedData = [...h.data].sort((a, b) => new Date(a.date) - new Date(b.date));
+            const sortedData = [...h.data].sort(
+              (a, b) => new Date(a.date) - new Date(b.date)
+            );
             basePrices[h.symbol] = sortedData[0].close;
-            
-            sortedData.forEach(point => {
+
+            sortedData.forEach((point) => {
               if (!dateMap[point.date]) {
                 dateMap[point.date] = { date: point.date };
               }
-              const pctChange = ((point.close - basePrices[h.symbol]) / basePrices[h.symbol]) * 100;
+              const pctChange =
+                ((point.close - basePrices[h.symbol]) / basePrices[h.symbol]) * 100;
               dateMap[point.date][h.symbol] = pctChange;
             });
           }
         });
 
-        // Convert to sorted array
-        const merged = Object.values(dateMap).sort((a, b) => new Date(a.date) - new Date(b.date));
-        
+        const merged = Object.values(dateMap).sort(
+          (a, b) => new Date(a.date) - new Date(b.date)
+        );
         setChartData(merged);
       } catch (err) {
         if (isMounted) {
-          console.error("Failed to load historical data:", err);
-          setError("Failed to load historical chart data.");
+          console.error('Failed to load historical data:', err);
+          setError('Failed to load historical chart data.');
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -72,7 +72,6 @@ export default function PriceComparisonChart({ stocks }) {
     };
 
     fetchAllHistory();
-
     return () => {
       isMounted = false;
     };
@@ -80,16 +79,18 @@ export default function PriceComparisonChart({ stocks }) {
 
   if (loading) {
     return (
-      <div className="h-96 w-full flex items-center justify-center bg-card rounded-xl border border-border">
-        <Activity className="h-8 w-8 text-primary animate-spin" />
+      <div className="fg-card d-flex align-items-center justify-content-center mb-4" style={{ height: '380px' }}>
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading chart...</span>
+        </div>
       </div>
     );
   }
 
   if (error || chartData.length === 0) {
     return (
-      <div className="h-96 w-full flex items-center justify-center bg-card rounded-xl border border-border text-text-secondary">
-        {error || "Historical price data unavailable"}
+      <div className="fg-card d-flex align-items-center justify-content-center text-muted mb-4" style={{ height: '380px' }}>
+        {error || 'Historical price data unavailable'}
       </div>
     );
   }
@@ -100,41 +101,47 @@ export default function PriceComparisonChart({ stocks }) {
   };
 
   return (
-    <div className="h-96 w-full bg-card rounded-xl border border-border p-4">
-      <h3 className="text-lg font-bold text-text mb-4">Price History</h3>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-          <CartesianGrid strokeDasharray="3 3" stroke="#374151" vertical={false} />
-          <XAxis 
-            dataKey="date" 
-            tickFormatter={formatXAxis}
-            stroke="#9ca3af"
-            tick={{ fill: '#9ca3af' }}
-          />
-          <YAxis 
-            domain={['auto', 'auto']}
-            stroke="#9ca3af"
-            tick={{ fill: '#9ca3af' }}
-            tickFormatter={(val) => `${val.toFixed(0)}%`}
-          />
-          <Tooltip 
-            contentStyle={{ backgroundColor: '#1f2937', borderColor: '#374151', color: '#f3f4f6' }}
-            itemStyle={{ color: '#f3f4f6' }}
-            labelFormatter={(label) => new Date(label).toLocaleDateString()}
-          />
-          <Legend />
-          {stocks.map((stock, idx) => (
-            <Line 
-              key={stock.symbol}
-              type="monotone" 
-              dataKey={stock.symbol} 
-              stroke={COLORS[idx % COLORS.length]} 
-              dot={false}
-              strokeWidth={2}
+    <div className="fg-card p-4 mb-4">
+      <h5 className="fw-bold mb-3">Price History (% Change)</h5>
+      <div style={{ width: '100%', height: '320px' }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <LineChart data={chartData} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" vertical={false} />
+            <XAxis
+              dataKey="date"
+              tickFormatter={formatXAxis}
+              stroke="#6c757d"
+              tick={{ fill: '#6c757d', fontSize: 12 }}
             />
-          ))}
-        </LineChart>
-      </ResponsiveContainer>
+            <YAxis
+              domain={['auto', 'auto']}
+              stroke="#6c757d"
+              tick={{ fill: '#6c757d', fontSize: 12 }}
+              tickFormatter={(val) => `${val.toFixed(0)}%`}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: '#ffffff',
+                borderColor: '#e2e5e9',
+                color: '#212529',
+              }}
+              labelFormatter={(label) => new Date(label).toLocaleDateString()}
+              formatter={(value) => [`${Number(value).toFixed(2)}%`]}
+            />
+            <Legend />
+            {stocks.map((stock, idx) => (
+              <Line
+                key={stock.symbol}
+                type="monotone"
+                dataKey={stock.symbol}
+                stroke={COLORS[idx % COLORS.length]}
+                dot={false}
+                strokeWidth={2}
+              />
+            ))}
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     </div>
   );
 }

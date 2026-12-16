@@ -20,12 +20,11 @@ public class OAuth2FailureHandler extends SimpleUrlAuthenticationFailureHandler 
 
     @Override
     public void onAuthenticationFailure(HttpServletRequest request, HttpServletResponse response, AuthenticationException exception) throws IOException, ServletException {
-        // Redirect back to frontend login page with error message
         String errorMessage = exception.getLocalizedMessage();
         if (errorMessage == null || errorMessage.isEmpty()) {
             errorMessage = "OAuth2 Authentication Failed";
         }
-        
+
         String redirectUrl = frontendUrl + "/login?error=" + URLEncoder.encode(errorMessage, StandardCharsets.UTF_8);
         getRedirectStrategy().sendRedirect(request, response, redirectUrl);
     }

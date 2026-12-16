@@ -18,12 +18,13 @@ public class RiskAnalysisResponse {
     private String period;
     private boolean hasHoldings;
     private String message;
-    
+
     private BigDecimal portfolioReturn;
+    private BigDecimal annualizedReturn;
     private BigDecimal portfolioVolatility;
     private BigDecimal maximumDrawdown;
     private BigDecimal sharpeRatio;
-    
+
     private List<RiskHoldingDTO> holdings;
     private Map<String, Map<String, Double>> correlationMatrix;
 }

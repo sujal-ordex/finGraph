@@ -55,15 +55,6 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(body, HttpStatus.BAD_REQUEST);
     }
 
-    @ExceptionHandler(AlphaVantageException.class)
-    public ResponseEntity<Map<String, Object>> handleAlphaVantageException(AlphaVantageException ex) {
-        Map<String, Object> body = new HashMap<>();
-        body.put("success", false);
-        body.put("status", HttpStatus.TOO_MANY_REQUESTS.value());
-        body.put("message", ex.getMessage());
-        return new ResponseEntity<>(body, HttpStatus.TOO_MANY_REQUESTS);
-    }
-
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleGlobalException(Exception ex) {
         Map<String, Object> body = new HashMap<>();

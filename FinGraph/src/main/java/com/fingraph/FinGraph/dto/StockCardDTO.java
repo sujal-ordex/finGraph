@@ -8,6 +8,7 @@ import lombok.Data;
 public class StockCardDTO {
     private String symbol;
     private String companyName;
+    private String sector;
     private Double currentPrice;
     private Double change;
     private Double changePercent;

@@ -2,10 +2,17 @@ import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { getRiskAnalysis, getPortfolio } from '../services/portfolio';
-import { ArrowLeft, RefreshCw, AlertCircle, TrendingUp, Activity, ShieldAlert, BarChart2, Info } from 'lucide-react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip as RechartsTooltip, Legend } from 'recharts';
+import {
+  PieChart,
+  Pie,
+  Cell,
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip,
+  Legend,
+} from 'recharts';
+import { formatPercent, formatNumber } from '../utils/formatters';
 
-const COLORS = ['#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#14B8A6', '#F43F5E', '#0EA5E9'];
+const COLORS = ['#387ed1', '#16a34a', '#d97706', '#dc3545', '#0891b2', '#4f46e5', '#db2777', '#65a30d'];
 
 export default function RiskAnalysis() {
   const { portfolioId } = useParams();
@@ -21,7 +28,7 @@ export default function RiskAnalysis() {
   const fetchRiskData = async (forceRefresh = false) => {
     if (!forceRefresh) setLoading(true);
     else setRefreshing(true);
-    
+
     setError(null);
     try {
       if (!portfolioData) {
@@ -40,51 +47,35 @@ export default function RiskAnalysis() {
 
   useEffect(() => {
     fetchRiskData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [portfolioId, period]);
 
   const handlePeriodChange = (p) => {
-    if (p !== period) {
-      setPeriod(p);
-    }
-  };
-
-  const formatPercent = (val) => {
-    if (val === undefined || val === null) return '--';
-    return `${val > 0 ? '+' : ''}${val.toFixed(2)}%`;
-  };
-
-  const formatNumber = (val) => {
-    if (val === undefined || val === null) return '--';
-    return val.toFixed(2);
+    if (p !== period) setPeriod(p);
   };
 
   const renderContent = () => {
     if (loading) {
       return (
-        <div className="animate-pulse space-y-8">
-          <div className="h-24 bg-card border border-border rounded-xl"></div>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {[1,2,3,4].map(i => <div key={i} className="h-32 bg-card border border-border rounded-xl"></div>)}
-          </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-            <div className="h-80 bg-card border border-border rounded-xl"></div>
-            <div className="h-80 bg-card border border-border rounded-xl"></div>
-          </div>
+        <div className="py-5 text-center">
+          <div className="spinner-border text-primary mb-3" role="status"></div>
+          <p className="text-muted">Analyzing portfolio risk...</p>
         </div>
       );
     }
 
     if (error) {
       return (
-        <div className="bg-card border border-error/50 rounded-xl p-10 text-center flex flex-col items-center justify-center">
-          <AlertCircle size={48} className="text-error mb-4" />
-          <h2 className="text-xl font-bold text-text mb-2">Error</h2>
-          <p className="text-text-secondary mb-6">{error}</p>
-          <button 
+        <div className="fg-card p-5 text-center">
+          <i className="fa-solid fa-circle-exclamation text-danger fs-1 mb-3"></i>
+          <h5 className="fw-bold mb-2">Error</h5>
+          <p className="text-muted mb-4">{error}</p>
+          <button
+            type="button"
             onClick={() => fetchRiskData(true)}
-            className="bg-primary text-white px-6 py-2 rounded-lg font-semibold hover:bg-primary/90 transition-colors flex items-center gap-2"
+            className="btn btn-primary"
           >
-            <RefreshCw size={18} /> Retry
+            <i className="fa-solid fa-rotate-right me-2"></i>Retry
           </button>
         </div>
       );
@@ -92,11 +83,13 @@ export default function RiskAnalysis() {
 
     if (riskData && !riskData.hasHoldings) {
       return (
-        <div className="bg-card border border-border rounded-xl p-10 text-center flex flex-col items-center justify-center">
-          <ShieldAlert size={48} className="text-text-secondary mb-4" />
-          <h2 className="text-xl font-bold text-text mb-2">No Holdings to Analyze</h2>
-          <p className="text-text-secondary mb-6">Your portfolio does not have any current holdings. Add some stocks to view risk analysis.</p>
-          <Link to={`/portfolio`} className="bg-primary text-white px-6 py-2 rounded-lg font-semibold hover:bg-primary/90 transition-colors">
+        <div className="fg-card p-5 text-center">
+          <i className="fa-solid fa-shield-halved text-muted fs-1 mb-3"></i>
+          <h5 className="fw-bold mb-2">No Holdings to Analyze</h5>
+          <p className="text-muted mb-4">
+            Your portfolio does not have any current holdings. Add some stocks to view risk analysis.
+          </p>
+          <Link to="/portfolio" className="btn btn-primary">
             Back to Portfolio
           </Link>
         </div>
@@ -105,158 +98,202 @@ export default function RiskAnalysis() {
 
     if (!riskData) return null;
 
-    // Formatting chart data
-    const chartData = riskData.holdings ? riskData.holdings.map(h => ({
-      name: h.symbol,
-      value: h.allocation
-    })) : [];
+    const chartData = riskData.holdings
+      ? riskData.holdings.map((h) => ({
+          name: h.symbol,
+          value: h.allocation,
+        }))
+      : [];
 
-    // Sorting holdings by allocation desc for the table
-    const sortedHoldings = riskData.holdings ? [...riskData.holdings].sort((a,b) => b.allocation - a.allocation) : [];
+    const sortedHoldings = riskData.holdings
+      ? [...riskData.holdings].sort((a, b) => b.allocation - a.allocation)
+      : [];
 
     return (
-      <div className="space-y-8 animate-fadeIn">
-        {/* Risk Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-            <h3 className="text-sm font-medium text-text-secondary flex items-center gap-2 mb-2">
-              <TrendingUp size={16} /> Portfolio Return
-            </h3>
-            <div className={`text-3xl font-bold ${riskData.portfolioReturn >= 0 ? 'text-green-500' : 'text-red-500'}`}>
-              {formatPercent(riskData.portfolioReturn)}
+      <div>
+        {/* Summary Cards */}
+        <div className="row g-3 mb-4">
+          <div className="col-sm-6 col-lg-3">
+            <div className="fg-card p-3 h-100">
+              <div className="small text-muted mb-1">
+                <i className="fa-solid fa-arrow-trend-up me-1"></i> Portfolio Return
+              </div>
+              <div className={`fs-3 fw-bold ${riskData.portfolioReturn >= 0 ? 'fg-gain' : 'fg-loss'}`}>
+                {formatPercent(riskData.portfolioReturn)}
+              </div>
+              <div className="small text-muted mt-2">
+                Period return ({period}). Annualized: {formatPercent(riskData.annualizedReturn)}
+              </div>
             </div>
-            <p className="text-xs text-text-secondary mt-3">Historical portfolio return for the selected period</p>
           </div>
-          
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-            <h3 className="text-sm font-medium text-text-secondary flex items-center gap-2 mb-2">
-              <Activity size={16} /> Volatility
-            </h3>
-            <div className="text-3xl font-bold text-text">
-              {formatNumber(riskData.portfolioVolatility)}%
+
+          <div className="col-sm-6 col-lg-3">
+            <div className="fg-card p-3 h-100">
+              <div className="small text-muted mb-1">
+                <i className="fa-solid fa-wave-square me-1"></i> Volatility
+              </div>
+              <div className="fs-3 fw-bold">{formatNumber(riskData.portfolioVolatility)}%</div>
+              <div className="small text-muted mt-2">
+                Historical variability of portfolio returns (annualized)
+              </div>
             </div>
-            <p className="text-xs text-text-secondary mt-3">Historical variability of portfolio returns (annualized)</p>
           </div>
-          
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-            <h3 className="text-sm font-medium text-text-secondary flex items-center gap-2 mb-2">
-              <BarChart2 size={16} /> Max Drawdown
-            </h3>
-            <div className="text-3xl font-bold text-red-500">
-              {formatPercent(riskData.maximumDrawdown)}
+
+          <div className="col-sm-6 col-lg-3">
+            <div className="fg-card p-3 h-100">
+              <div className="small text-muted mb-1">
+                <i className="fa-solid fa-chart-bar me-1"></i> Max Drawdown
+              </div>
+              <div className="fs-3 fw-bold fg-loss">{formatPercent(riskData.maximumDrawdown)}</div>
+              <div className="small text-muted mt-2">
+                Largest historical decline from a previous peak
+              </div>
             </div>
-            <p className="text-xs text-text-secondary mt-3">Largest historical decline from a previous peak</p>
           </div>
-          
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-            <h3 className="text-sm font-medium text-text-secondary flex items-center gap-2 mb-2">
-              <ShieldAlert size={16} /> Sharpe Ratio
-            </h3>
-            <div className={`text-3xl font-bold ${riskData.sharpeRatio >= 1 ? 'text-green-500' : (riskData.sharpeRatio > 0 ? 'text-yellow-500' : 'text-red-500')}`}>
-              {formatNumber(riskData.sharpeRatio)}
+
+          <div className="col-sm-6 col-lg-3">
+            <div className="fg-card p-3 h-100">
+              <div className="small text-muted mb-1">
+                <i className="fa-solid fa-shield-halved me-1"></i> Sharpe Ratio
+              </div>
+              <div
+                className={`fs-3 fw-bold ${
+                  riskData.sharpeRatio >= 1
+                    ? 'fg-gain'
+                    : riskData.sharpeRatio > 0
+                    ? 'text-warning'
+                    : 'fg-loss'
+                }`}
+              >
+                {formatNumber(riskData.sharpeRatio)}
+              </div>
+              <div className="small text-muted mt-2">
+                (Annualized Return &minus; 6.5% T-bill) / Annualized Vol
+              </div>
             </div>
-            <p className="text-xs text-text-secondary mt-3">Risk-adjusted return relative to portfolio volatility</p>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Portfolio Allocation */}
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-text mb-6">Portfolio Allocation</h2>
-            <div className="h-64">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={chartData}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={60}
-                    outerRadius={90}
-                    paddingAngle={2}
-                    dataKey="value"
-                  >
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <RechartsTooltip 
-                    formatter={(value) => [`${value.toFixed(2)}%`, 'Allocation']}
-                    contentStyle={{ backgroundColor: '#172033', borderColor: '#263247', color: '#F8FAFC' }}
-                    itemStyle={{ color: '#F8FAFC' }}
-                  />
-                  <Legend />
-                </PieChart>
-              </ResponsiveContainer>
+        {/* Allocation & Holding Risk */}
+        <div className="row g-4 mb-4">
+          <div className="col-lg-6">
+            <div className="fg-card p-4 h-100">
+              <h5 className="fw-bold mb-3">Portfolio Allocation</h5>
+              <div style={{ width: '100%', height: '270px' }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={chartData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={60}
+                      outerRadius={90}
+                      paddingAngle={2}
+                      dataKey="value"
+                    >
+                      {chartData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <RechartsTooltip
+                      formatter={(value) => [`${value.toFixed(2)}%`, 'Allocation']}
+                      contentStyle={{
+                        backgroundColor: '#ffffff',
+                        borderColor: '#e2e5e9',
+                        color: '#212529',
+                      }}
+                    />
+                    <Legend />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
             </div>
           </div>
 
-          {/* Holding Risk Table */}
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm flex flex-col">
-            <h2 className="text-xl font-bold text-text mb-6">Holding Risk</h2>
-            <div className="flex-1 overflow-y-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-secondary/50">
-                    <th className="p-3 font-medium text-text-secondary border-b border-border rounded-tl-lg">Stock</th>
-                    <th className="p-3 font-medium text-text-secondary border-b border-border text-right">Allocation</th>
-                    <th className="p-3 font-medium text-text-secondary border-b border-border text-right rounded-tr-lg">Volatility</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {sortedHoldings.map((h, i) => (
-                    <tr key={h.symbol} className="hover:bg-secondary/20 transition-colors">
-                      <td className="p-3">
-                        <div className="flex items-center gap-2">
-                          <span className="w-3 h-3 rounded-full" style={{ backgroundColor: COLORS[i % COLORS.length] }}></span>
-                          <span className="font-bold text-text">{h.symbol}</span>
-                        </div>
-                      </td>
-                      <td className="p-3 text-right font-medium text-text">{h.allocation.toFixed(2)}%</td>
-                      <td className="p-3 text-right text-text-secondary">{h.volatility?.toFixed(2)}%</td>
+          <div className="col-lg-6">
+            <div className="fg-card p-4 h-100">
+              <h5 className="fw-bold mb-3">Holding Risk</h5>
+              <div className="table-responsive">
+                <table className="table fg-table mb-0">
+                  <thead>
+                    <tr>
+                      <th>Stock</th>
+                      <th className="text-end">Allocation</th>
+                      <th className="text-end">Volatility</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody>
+                    {sortedHoldings.map((h, i) => (
+                      <tr key={h.symbol}>
+                        <td>
+                          <div className="d-flex align-items-center gap-2">
+                            <span
+                              className="d-inline-block rounded-circle"
+                              style={{
+                                width: '10px',
+                                height: '10px',
+                                backgroundColor: COLORS[i % COLORS.length],
+                              }}
+                            ></span>
+                            <span className="fw-bold">{h.symbol}</span>
+                          </div>
+                        </td>
+                        <td className="text-end fw-medium">{h.allocation.toFixed(2)}%</td>
+                        <td className="text-end text-muted">{h.volatility?.toFixed(2)}%</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         </div>
 
         {/* Correlation Matrix */}
         {riskData.correlationMatrix && Object.keys(riskData.correlationMatrix).length > 0 && (
-          <div className="bg-card border border-border rounded-xl p-6 shadow-sm">
-            <h2 className="text-xl font-bold text-text mb-6">Stock Correlation Matrix</h2>
-            <div className="overflow-x-auto">
-              <table className="w-full text-center border-collapse">
-                <thead>
+          <div className="fg-card p-4 mb-4">
+            <h5 className="fw-bold mb-3">Stock Correlation Matrix</h5>
+            <div className="table-responsive">
+              <table className="table table-bordered text-center align-middle mb-0 small">
+                <thead className="table-light">
                   <tr>
-                    <th className="p-3 font-medium text-text-secondary border-b border-border"></th>
-                    {Object.keys(riskData.correlationMatrix).map(sym => (
-                      <th key={sym} className="p-3 font-medium text-text-secondary border-b border-border">{sym}</th>
+                    <th></th>
+                    {Object.keys(riskData.correlationMatrix).map((sym) => (
+                      <th key={sym}>{sym}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {Object.keys(riskData.correlationMatrix).map(rowSym => (
+                  {Object.keys(riskData.correlationMatrix).map((rowSym) => (
                     <tr key={rowSym}>
-                      <td className="p-3 font-bold text-text border-r border-border text-left">{rowSym}</td>
-                      {Object.keys(riskData.correlationMatrix[rowSym]).map(colSym => {
+                      <td className="fw-bold text-start bg-light">{rowSym}</td>
+                      {Object.keys(riskData.correlationMatrix[rowSym]).map((colSym) => {
                         const val = riskData.correlationMatrix[rowSym][colSym];
                         let bgColor = 'transparent';
-                        let textColor = 'text-text';
-                        
+                        let textClass = '';
+
                         if (rowSym !== colSym) {
-                          if (val > 0.7) { bgColor = 'rgba(16, 185, 129, 0.2)'; textColor = 'text-green-400'; }
-                          else if (val > 0.3) { bgColor = 'rgba(16, 185, 129, 0.1)'; textColor = 'text-green-300'; }
-                          else if (val < -0.3) { bgColor = 'rgba(239, 68, 68, 0.1)'; textColor = 'text-red-300'; }
-                          else if (val < -0.7) { bgColor = 'rgba(239, 68, 68, 0.2)'; textColor = 'text-red-400'; }
+                          if (val > 0.7) {
+                            bgColor = 'rgba(22, 163, 74, 0.16)';
+                            textClass = 'fg-gain fw-semibold';
+                          } else if (val > 0.3) {
+                            bgColor = 'rgba(22, 163, 74, 0.08)';
+                            textClass = 'fg-gain';
+                          } else if (val < -0.7) {
+                            bgColor = 'rgba(220, 53, 69, 0.16)';
+                            textClass = 'fg-loss fw-semibold';
+                          } else if (val < -0.3) {
+                            bgColor = 'rgba(220, 53, 69, 0.08)';
+                            textClass = 'fg-loss';
+                          }
                         } else {
-                          textColor = 'text-text-secondary';
+                          textClass = 'text-muted';
                         }
-                        
+
                         return (
-                          <td 
-                            key={`${rowSym}-${colSym}`} 
-                            className={`p-3 font-medium ${textColor}`}
+                          <td
+                            key={`${rowSym}-${colSym}`}
+                            className={textClass}
                             style={{ backgroundColor: bgColor }}
                           >
                             {val.toFixed(2)}
@@ -273,75 +310,67 @@ export default function RiskAnalysis() {
 
         {/* Risk Exposure Insight */}
         {riskData.holdings && riskData.holdings.length > 1 && (
-          <div className="bg-primary/10 border border-primary/20 rounded-xl p-6">
-            <h3 className="text-lg font-bold text-primary flex items-center gap-2 mb-3">
-              <Info size={20} /> Risk Exposure Insight
-            </h3>
-            <p className="text-text-secondary leading-relaxed">
-              This analysis highlights the interaction between your current holdings over the selected period. 
-              Stocks with high positive correlation (values closer to 1.00) tend to move in the same direction, 
-              which can increase overall portfolio volatility. Conversely, stocks with low or negative correlation 
-              can provide diversification benefits by offsetting risk.
+          <div className="alert alert-info border mb-0">
+            <h6 className="fw-bold mb-2">
+              <i className="fa-solid fa-circle-info me-2"></i>Risk Exposure Insight
+            </h6>
+            <p className="small mb-0">
+              This analysis highlights the interaction between your current holdings over the
+              selected period. Stocks with high positive correlation (values closer to 1.00) tend
+              to move in the same direction, which can increase overall portfolio volatility.
+              Conversely, stocks with low or negative correlation can provide diversification
+              benefits by offsetting risk.
             </p>
           </div>
         )}
-
       </div>
     );
   };
 
   return (
-    <div className="min-h-screen bg-background pb-12 font-sans">
+    <div className="min-vh-100 pb-5">
       <Navbar />
-      
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        
-        {/* Header */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-8 gap-4">
+
+      <main className="container py-4">
+        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
           <div>
-            <div className="flex items-center gap-3 mb-2">
-              <Link to="/portfolio" className="text-text-secondary hover:text-primary transition-colors p-1 bg-secondary rounded-md">
-                <ArrowLeft size={18} />
-              </Link>
-              <h1 className="text-3xl font-bold text-text">Portfolio Risk Analysis</h1>
-            </div>
-            <p className="text-text-secondary">
+            <Link to="/portfolio" className="text-decoration-none text-muted small d-inline-block mb-1">
+              <i className="fa-solid fa-arrow-left me-1"></i> Back to Portfolio
+            </Link>
+            <h2 className="fw-bold mb-1">Portfolio Risk Analysis</h2>
+            <p className="text-muted mb-0">
               Understand your portfolio performance, risk exposure, and stock relationships.
-              {portfolioData && <span className="ml-2 text-primary">({portfolioData.name})</span>}
+              {portfolioData && <span className="ms-2 text-primary-brand fw-medium">({portfolioData.name})</span>}
             </p>
           </div>
 
-          <div className="flex items-center gap-4 w-full md:w-auto">
-            {/* Period Selector */}
-            <div className="flex bg-secondary p-1 rounded-lg border border-border w-full md:w-auto justify-between">
-              {periods.map(p => (
+          <div className="d-flex align-items-center gap-2">
+            <div className="btn-group" role="group" aria-label="Analysis period">
+              {periods.map((p) => (
                 <button
                   key={p}
+                  type="button"
                   onClick={() => handlePeriodChange(p)}
-                  className={`px-4 py-1.5 rounded-md text-sm font-semibold transition-colors ${
-                    period === p 
-                      ? 'bg-card text-text shadow-sm border border-border' 
-                      : 'text-text-secondary hover:text-text'
-                  }`}
+                  className={`btn btn-sm ${period === p ? 'btn-primary' : 'btn-outline-secondary'}`}
                 >
                   {p}
                 </button>
               ))}
             </div>
-            
-            <button 
+
+            <button
+              type="button"
               onClick={() => fetchRiskData(true)}
               disabled={loading || refreshing}
-              className="bg-secondary text-text border border-border hover:bg-secondary/80 p-2 rounded-lg transition-colors flex-shrink-0"
+              className="btn btn-outline-secondary btn-sm"
               title="Refresh Data"
             >
-              <RefreshCw size={20} className={refreshing ? 'animate-spin text-primary' : ''} />
+              <i className={`fa-solid fa-rotate-right ${refreshing ? 'fa-spin' : ''}`}></i>
             </button>
           </div>
         </div>
 
         {renderContent()}
-
       </main>
     </div>
   );

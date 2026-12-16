@@ -1,65 +1,52 @@
 import React from 'react';
-import { TrendingUp, TrendingDown, X } from 'lucide-react';
 import FiftyTwoWeekRange from './FiftyTwoWeekRange';
 import { useCompare } from '../../context/CompareContext';
-
-const formatPrice = (price) => {
-  if (price === undefined || price === null) return '--';
-  return new Intl.NumberFormat('en-IN', {
-    style: 'currency',
-    currency: 'INR',
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  }).format(price);
-};
-
-const formatPercent = (val) => {
-  if (val === undefined || val === null) return '--';
-  return `${val > 0 ? '+' : ''}${val.toFixed(2)}%`;
-};
+import { formatCurrency, formatPercent } from '../../utils/formatters';
 
 export default function StockComparisonCard({ stock, period }) {
   const { removeFromCompare } = useCompare();
   const isPositive = stock.periodReturn >= 0;
 
   return (
-    <div className="bg-card border border-border rounded-xl p-5 relative group hover:border-primary/50 transition-colors">
-      <button 
-        onClick={() => removeFromCompare(stock.symbol)} 
-        className="absolute top-3 right-3 text-text-secondary hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+    <div className="fg-card p-3 h-100 position-relative">
+      <button
+        type="button"
+        onClick={() => removeFromCompare(stock.symbol)}
+        className="btn btn-link btn-sm text-muted position-absolute top-0 end-0 mt-2 me-2 p-1"
         title="Remove"
+        aria-label={`Remove ${stock.symbol}`}
       >
-        <X size={18} />
+        <i className="fa-solid fa-xmark"></i>
       </button>
-      
-      <div className="mb-4 pr-6">
-        <h3 className="text-xl font-bold text-text truncate">{stock.symbol}</h3>
-        <p className="text-sm text-text-secondary truncate">{stock.name}</p>
+
+      <div className="mb-3 pe-4">
+        <h5 className="fw-bold mb-0 text-truncate">{stock.symbol}</h5>
+        <p className="small text-muted mb-0 text-truncate">{stock.name}</p>
       </div>
 
-      <div className="mb-4">
-        <div className="text-2xl font-bold text-text">{formatPrice(stock.currentPrice)}</div>
-        <div className={`flex items-center gap-1 font-medium ${isPositive ? 'text-green-500' : 'text-red-500'}`}>
-          {isPositive ? <TrendingUp size={16} /> : <TrendingDown size={16} />}
+      <div className="mb-3">
+        <div className="fs-4 fw-bold">{formatCurrency(stock.currentPrice)}</div>
+        <div className={`small fw-medium d-flex align-items-center gap-1 ${isPositive ? 'fg-gain' : 'fg-loss'}`}>
+          <i className={`fa-solid ${isPositive ? 'fa-arrow-trend-up' : 'fa-arrow-trend-down'}`}></i>
           <span>{formatPercent(stock.periodReturn)}</span>
-          <span className="text-xs text-text-secondary font-normal ml-1">({period})</span>
+          <span className="text-muted fw-normal ms-1">({period})</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-4 mb-5 pb-5 border-b border-border">
-        <div>
-          <div className="text-xs text-text-secondary mb-1">Volatility</div>
-          <div className="font-semibold text-text">{formatPercent(stock.volatility)}</div>
+      <div className="row g-2 pb-3 mb-3 border-bottom">
+        <div className="col-6">
+          <div className="small text-muted">Volatility</div>
+          <div className="fw-semibold">{formatPercent(stock.volatility)}</div>
         </div>
-        <div>
-          <div className="text-xs text-text-secondary mb-1">Max Drawdown</div>
-          <div className="font-semibold text-red-500">{formatPercent(stock.maxDrawdown)}</div>
+        <div className="col-6">
+          <div className="small text-muted">Max Drawdown</div>
+          <div className="fw-semibold fg-loss">{formatPercent(stock.maxDrawdown)}</div>
         </div>
       </div>
 
       <div>
-        <div className="text-xs text-text-secondary mb-2">52-Week Range</div>
-        <FiftyTwoWeekRange 
+        <div className="small text-muted mb-1">52-Week Range</div>
+        <FiftyTwoWeekRange
           current={stock.currentPrice}
           low={stock.low52Week}
           high={stock.high52Week}

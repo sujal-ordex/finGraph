@@ -1,9 +1,189 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+/* FinGraph Light Theme Design System */
 
-@layer base {
-  body {
-    @apply bg-background text-text antialiased;
-  }
+:root {
+  --fg-bg: #f8f9fa;
+  --fg-surface: #ffffff;
+  --fg-surface-muted: #f3f4f6;
+  --fg-border: #e2e5e9;
+  --fg-text: #212529;
+  --fg-text-muted: #6c757d;
+  --fg-primary: #387ed1;
+  --fg-primary-hover: #2b6cb8;
+  --fg-success: #16a34a;
+  --fg-danger: #dc3545;
+  --fg-warning: #d97706;
+}
+
+body {
+  margin: 0;
+  background-color: var(--fg-bg);
+  color: var(--fg-text);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Primary button overrides for consistent brand color */
+.btn-primary {
+  background-color: var(--fg-primary);
+  border-color: var(--fg-primary);
+}
+
+.btn-primary:hover,
+.btn-primary:focus {
+  background-color: var(--fg-primary-hover);
+  border-color: var(--fg-primary-hover);
+}
+
+.btn-outline-primary {
+  color: var(--fg-primary);
+  border-color: var(--fg-primary);
+}
+
+.btn-outline-primary:hover {
+  background-color: var(--fg-primary);
+  border-color: var(--fg-primary);
+  color: #ffffff;
+}
+
+.text-primary-brand {
+  color: var(--fg-primary) !important;
+}
+
+/* Navbar styling */
+.fg-navbar {
+  background-color: var(--fg-surface);
+  border-bottom: 1px solid var(--fg-border);
+}
+
+.fg-navbar .nav-link {
+  color: #495057;
+  font-weight: 500;
+  font-size: 0.9375rem;
+  padding: 0.5rem 0.75rem;
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.fg-navbar .nav-link:hover {
+  color: var(--fg-primary);
+}
+
+.fg-navbar .nav-link.active {
+  color: var(--fg-primary);
+  border-bottom-color: var(--fg-primary);
+}
+
+/* Clean cards */
+.fg-card {
+  background-color: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  border-radius: 0.5rem;
+}
+
+.fg-card-hover {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  cursor: pointer;
+}
+
+.fg-card-hover:hover {
+  border-color: #b8c2cc;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.05);
+}
+
+/* Auth container */
+.fg-auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem 1rem;
+  background-color: var(--fg-bg);
+}
+
+.fg-auth-card {
+  width: 100%;
+  max-width: 420px;
+  background-color: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  border-radius: 0.5rem;
+  padding: 2rem;
+}
+
+/* Tables */
+.fg-table th {
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--fg-text-muted);
+  background-color: #f8f9fa;
+  border-bottom: 1px solid var(--fg-border);
+  padding: 0.75rem 1rem;
+}
+
+.fg-table td {
+  padding: 0.85rem 1rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--fg-border);
+  font-size: 0.9rem;
+}
+
+.fg-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+/* Financial gain/loss colors */
+.fg-gain {
+  color: var(--fg-success);
+}
+
+.fg-loss {
+  color: var(--fg-danger);
+}
+
+/* Floating compare basket */
+.fg-compare-basket {
+  position: fixed;
+  bottom: 1.5rem;
+  right: 1.5rem;
+  width: 280px;
+  z-index: 1040;
+  background-color: var(--fg-surface);
+  border: 1px solid var(--fg-border);
+  border-radius: 0.5rem;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+/* 52-week range bar */
+.fg-range-track {
+  position: relative;
+  height: 6px;
+  background-color: #e9ecef;
+  border-radius: 3px;
+}
+
+.fg-range-fill {
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(90deg, #dc3545 0%, #ffc107 50%, #16a34a 100%);
+}
+
+.fg-range-marker {
+  position: absolute;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background-color: #212529;
+  border: 2px solid #ffffff;
+  transform: translateX(-50%);
+}
+
+/* Sticky first column for correlation matrix */
+.fg-sticky-col {
+  position: sticky;
+  left: 0;
+  background-color: var(--fg-surface);
+  z-index: 2;
 }

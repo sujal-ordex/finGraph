@@ -1,196 +1,130 @@
 package com.fingraph.FinGraph.service;
 
-import com.fingraph.FinGraph.client.AlphaVantageClient;
 import com.fingraph.FinGraph.dao.StockDAO;
 import com.fingraph.FinGraph.dao.StockPriceDAO;
 import com.fingraph.FinGraph.dto.*;
 import com.fingraph.FinGraph.entity.Stock;
 import com.fingraph.FinGraph.entity.StockPrice;
-import com.fingraph.FinGraph.error.AlphaVantageException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Service
 public class StockService {
 
-    private final AlphaVantageClient alphaVantageClient;
+    private static final String DEFAULT_EXCHANGE = "NSE";
+    private static final String DEFAULT_CURRENCY = "INR";
+
     private final StockDAO stockDAO;
     private final StockPriceDAO stockPriceDAO;
 
-    public StockService(AlphaVantageClient alphaVantageClient, StockDAO stockDAO, StockPriceDAO stockPriceDAO) {
-        this.alphaVantageClient = alphaVantageClient;
+    public StockService(StockDAO stockDAO, StockPriceDAO stockPriceDAO) {
         this.stockDAO = stockDAO;
         this.stockPriceDAO = stockPriceDAO;
     }
 
+    public String normalizeSymbol(String rawSymbol) {
+        if (rawSymbol == null) return "";
+        String cleaned = rawSymbol.trim().toUpperCase();
+        if (cleaned.endsWith(".BSE")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 4);
+        } else if (cleaned.endsWith(".NS")) {
+            cleaned = cleaned.substring(0, cleaned.length() - 3);
+        }
+        return cleaned;
+    }
+
+    @Transactional(readOnly = true)
+    public Stock requireStock(String rawSymbol) {
+        String normalized = normalizeSymbol(rawSymbol);
+        return stockDAO.findBySymbol(normalized)
+                .orElseThrow(() -> new IllegalArgumentException("Stock not found in NIFTY 50 universe: " + rawSymbol));
+    }
+
+    @Transactional(readOnly = true)
     public List<StockSearchResponseDTO> searchStocks(String query) {
-        // Search in DB
-        List<Stock> dbStocks = stockDAO.findBySymbolContainingIgnoreCaseOrCompanyNameContainingIgnoreCase(query, query);
-        if (!dbStocks.isEmpty()) {
-            return dbStocks.stream().map(s -> StockSearchResponseDTO.builder()
-                    .symbol(s.getSymbol())
-                    .companyName(s.getCompanyName())
-                    .exchange(s.getExchange())
-                    .currency(s.getCurrency())
-                    .region(s.getRegion())
-                    .matchScore("1.0")
-                    .build()).collect(Collectors.toList());
+        if (query == null || query.trim().isEmpty()) {
+            return List.of();
         }
-        // Fallback to Alpha Vantage
-        return alphaVantageClient.searchSymbol(query);
+        String q = query.trim();
+        List<Stock> dbStocks = stockDAO
+                .findBySymbolContainingIgnoreCaseOrCompanyNameContainingIgnoreCaseOrSectorContainingIgnoreCase(q, q, q);
+
+        return dbStocks.stream()
+                .sorted(Comparator.comparing(Stock::getSymbol))
+                .map(s -> StockSearchResponseDTO.builder()
+                        .symbol(s.getSymbol())
+                        .companyName(s.getCompanyName())
+                        .sector(s.getSector())
+                        .exchange(s.getExchange() != null ? s.getExchange() : DEFAULT_EXCHANGE)
+                        .currency(DEFAULT_CURRENCY)
+                        .region(s.getRegion() != null ? s.getRegion() : "India")
+                        .matchScore("1.0")
+                        .build())
+                .collect(Collectors.toList());
     }
 
-    private Stock getOrCreateStock(String symbol) {
-        Optional<Stock> stockOpt = stockDAO.findByProviderSymbol(symbol);
-        if (stockOpt.isEmpty()) {
-            stockOpt = stockDAO.findBySymbol(symbol);
-        }
-
-        return stockOpt.orElseGet(() -> {
-            Stock newStock = new Stock();
-            String internalSymbol = symbol.contains(".") ? symbol.substring(0, symbol.indexOf('.')) : symbol;
-            
-            newStock.setSymbol(internalSymbol);
-            newStock.setProviderSymbol(symbol);
-            newStock.setCompanyName(internalSymbol);
-
-            try {
-                List<StockSearchResponseDTO> searchRes = alphaVantageClient.searchSymbol(symbol);
-                StockSearchResponseDTO match = searchRes.stream()
-                        .filter(s -> s.getSymbol().equalsIgnoreCase(symbol))
-                        .findFirst().orElse(null);
-
-                if (match != null) {
-                    newStock.setCompanyName(match.getCompanyName());
-                    newStock.setCurrency(match.getCurrency());
-                    newStock.setExchange(match.getExchange());
-                    newStock.setRegion(match.getRegion());
-                }
-            } catch (Exception e) {
-                System.err.println("Failed to fetch search details during stock creation: " + e.getMessage());
-            }
-
-            return stockDAO.save(newStock);
-        });
-    }
-
-    @Transactional
+    @Transactional(readOnly = true)
     public StockDetailDTO getStockDetails(String symbol) {
-        Stock stock = getOrCreateStock(symbol);
-
-        StockQuoteDTO quote = null;
-        try {
-            quote = getCurrentQuote(stock);
-        } catch (AlphaVantageException ex) {
-            System.err.println("Alpha Vantage rate limit for quote: " + ex.getMessage());
-        }
+        Stock stock = requireStock(symbol);
+        StockQuoteDTO quote = getCurrentQuote(stock);
 
         return StockDetailDTO.builder()
                 .symbol(stock.getSymbol())
                 .companyName(stock.getCompanyName())
-                .exchange(stock.getExchange())
-                .currency(stock.getCurrency())
-                .region(stock.getRegion())
+                .exchange(stock.getExchange() != null ? stock.getExchange() : DEFAULT_EXCHANGE)
+                .sector(stock.getSector())
+                .industry(stock.getIndustry())
+                .currency(DEFAULT_CURRENCY)
+                .region(stock.getRegion() != null ? stock.getRegion() : "India")
                 .quote(quote)
                 .build();
     }
 
+    @Transactional(readOnly = true)
     public StockQuoteDTO getCurrentQuote(Stock stock) {
         List<StockPrice> latestPrices = stockPriceDAO.findTop2ByStockIdOrderByPriceDateDesc(stock.getId());
-        
-        if (!latestPrices.isEmpty()) {
-            StockPrice latest = latestPrices.get(0);
-            Double currentPrice = latest.getClosePrice();
-            Double change = 0.0;
-            String changePercentStr = "0.0000%";
-            
-            if (latestPrices.size() > 1) {
-                StockPrice previous = latestPrices.get(1);
-                if (previous.getClosePrice() != null && previous.getClosePrice() != 0.0) {
-                    change = currentPrice - previous.getClosePrice();
-                    double changePercent = (change / previous.getClosePrice()) * 100.0;
-                    changePercentStr = String.format("%.4f%%", changePercent);
-                }
-            }
-            
-            return StockQuoteDTO.builder()
-                    .symbol(stock.getSymbol())
-                    .price(currentPrice)
-                    .change(change)
-                    .changePercent(changePercentStr)
-                    .volume(latest.getVolume())
-                    .latestTradingDay(latest.getPriceDate().toString())
-                    .currency(stock.getCurrency())
-                    .build();
+        if (latestPrices.isEmpty()) {
+            return null;
         }
 
-        // Fallback to AlphaVantage if no historical prices exist in DB
-        String avSymbol = stock.getProviderSymbol() != null && !stock.getProviderSymbol().isEmpty() 
-            ? stock.getProviderSymbol() 
-            : stock.getSymbol();
-        return alphaVantageClient.getGlobalQuote(avSymbol);
+        StockPrice latest = latestPrices.get(0);
+        Double currentPrice = latest.getClosePrice();
+        Double change = 0.0;
+        String changePercentStr = "0.00%";
+
+        if (latestPrices.size() > 1) {
+            StockPrice previous = latestPrices.get(1);
+            if (previous.getClosePrice() != null && previous.getClosePrice() > 0.0 && currentPrice != null) {
+                change = currentPrice - previous.getClosePrice();
+                double changePercent = (change / previous.getClosePrice()) * 100.0;
+                changePercentStr = String.format(Locale.US, "%.2f%%", changePercent);
+            }
+        }
+
+        return StockQuoteDTO.builder()
+                .symbol(stock.getSymbol())
+                .price(currentPrice)
+                .change(change)
+                .changePercent(changePercentStr)
+                .volume(latest.getVolume())
+                .latestTradingDay(latest.getPriceDate().toString())
+                .currency(DEFAULT_CURRENCY)
+                .build();
     }
 
+    @Transactional(readOnly = true)
     public StockQuoteDTO getCurrentQuote(String symbol) {
-        Stock stock = stockDAO.findByProviderSymbol(symbol)
-                .orElseGet(() -> stockDAO.findBySymbol(symbol).orElse(null));
-        if (stock != null) {
-            return getCurrentQuote(stock);
-        }
-        return alphaVantageClient.getGlobalQuote(symbol);
+        Stock stock = requireStock(symbol);
+        return getCurrentQuote(stock);
     }
 
-    @Transactional
+    @Transactional(readOnly = true)
     public List<StockPriceDTO> getHistoricalPrices(String symbol) {
-        Stock stock = getOrCreateStock(symbol);
-
-        List<StockPriceDTO> apiPrices = null;
-        try {
-            String avSymbol = stock.getProviderSymbol() != null && !stock.getProviderSymbol().isEmpty() 
-                ? stock.getProviderSymbol() 
-                : stock.getSymbol();
-            apiPrices = alphaVantageClient.getDailyTimeSeries(avSymbol);
-        } catch (AlphaVantageException ex) {
-            System.err.println("Alpha Vantage rate limit or error: " + ex.getMessage());
-        }
-
-        if (apiPrices != null && !apiPrices.isEmpty()) {
-            // Save or update in DB
-            for (StockPriceDTO priceDTO : apiPrices) {
-                Optional<StockPrice> existingPrice = stockPriceDAO.findByStockIdAndPriceDate(stock.getId(), priceDTO.getDate());
-                StockPrice sp;
-                if (existingPrice.isPresent()) {
-                    sp = existingPrice.get();
-                    sp.setOpenPrice(priceDTO.getOpen());
-                    sp.setHighPrice(priceDTO.getHigh());
-                    sp.setLowPrice(priceDTO.getLow());
-                    sp.setClosePrice(priceDTO.getClose());
-                    sp.setAdjustedClose(priceDTO.getAdjustedClose());
-                    sp.setVolume(priceDTO.getVolume());
-                } else {
-                    sp = StockPrice.builder()
-                            .stock(stock)
-                            .priceDate(priceDTO.getDate())
-                            .openPrice(priceDTO.getOpen())
-                            .highPrice(priceDTO.getHigh())
-                            .lowPrice(priceDTO.getLow())
-                            .closePrice(priceDTO.getClose())
-                            .adjustedClose(priceDTO.getAdjustedClose())
-                            .volume(priceDTO.getVolume())
-                            .build();
-                }
-                stockPriceDAO.save(sp);
-            }
-        }
-
-        // Return from DB sorted by date
+        Stock stock = requireStock(symbol);
         List<StockPrice> dbPrices = stockPriceDAO.findByStockIdOrderByPriceDateAsc(stock.getId());
         return dbPrices.stream()
                 .map(sp -> StockPriceDTO.builder()
@@ -207,37 +141,56 @@ public class StockService {
 
     @Transactional(readOnly = true)
     public StockExploreResponseDTO getExploreData() {
-        List<Stock> allStocks = stockDAO.findAll();
+        List<Stock> allStocks = stockDAO.findByExchangeOrderBySymbolAsc(DEFAULT_EXCHANGE);
+        if (allStocks.isEmpty()) {
+            allStocks = stockDAO.findAll();
+        }
+
         List<StockCardDTO> cards = new ArrayList<>();
+        Map<String, List<Double>> sectorChanges = new LinkedHashMap<>();
+        LocalDate latestDate = null;
+        int advancers = 0;
+        int decliners = 0;
 
         for (Stock stock : allStocks) {
             List<StockPrice> latestPrices = stockPriceDAO.findTop2ByStockIdOrderByPriceDateDesc(stock.getId());
-            if (!latestPrices.isEmpty()) {
-                StockPrice latest = latestPrices.get(0);
-                Double currentPrice = latest.getClosePrice();
-                Double change = 0.0;
-                Double changePercent = 0.0;
+            if (latestPrices.isEmpty()) continue;
 
-                if (latestPrices.size() > 1) {
-                    StockPrice previous = latestPrices.get(1);
-                    if (previous.getClosePrice() != null && previous.getClosePrice() != 0.0) {
-                        change = currentPrice - previous.getClosePrice();
-                        changePercent = (change / previous.getClosePrice()) * 100.0;
-                    }
-                }
-
-                cards.add(StockCardDTO.builder()
-                        .symbol(stock.getSymbol())
-                        .companyName(stock.getCompanyName())
-                        .currentPrice(currentPrice)
-                        .change(change)
-                        .changePercent(changePercent)
-                        .volume(latest.getVolume())
-                        .latestTradingDay(latest.getPriceDate().toString())
-                        .source("Historical Close")
-                        .currency(stock.getCurrency())
-                        .build());
+            StockPrice latest = latestPrices.get(0);
+            if (latestDate == null || latest.getPriceDate().isAfter(latestDate)) {
+                latestDate = latest.getPriceDate();
             }
+
+            Double currentPrice = latest.getClosePrice();
+            double change = 0.0;
+            double changePercent = 0.0;
+
+            if (latestPrices.size() > 1) {
+                StockPrice previous = latestPrices.get(1);
+                if (previous.getClosePrice() != null && previous.getClosePrice() > 0.0 && currentPrice != null) {
+                    change = currentPrice - previous.getClosePrice();
+                    changePercent = (change / previous.getClosePrice()) * 100.0;
+                }
+            }
+
+            if (change > 0) advancers++;
+            else if (change < 0) decliners++;
+
+            String sector = stock.getSector() != null && !stock.getSector().isBlank() ? stock.getSector() : "Other";
+            sectorChanges.computeIfAbsent(sector, k -> new ArrayList<>()).add(changePercent);
+
+            cards.add(StockCardDTO.builder()
+                    .symbol(stock.getSymbol())
+                    .companyName(stock.getCompanyName())
+                    .sector(sector)
+                    .currentPrice(currentPrice)
+                    .change(change)
+                    .changePercent(changePercent)
+                    .volume(latest.getVolume())
+                    .latestTradingDay(latest.getPriceDate().toString())
+                    .source("NSE EOD")
+                    .currency(DEFAULT_CURRENCY)
+                    .build());
         }
 
         List<StockCardDTO> topGainers = cards.stream()
@@ -258,9 +211,20 @@ public class StockService {
                 .limit(5)
                 .collect(Collectors.toList());
 
-        // Popular stocks - just use the available universe
         List<StockCardDTO> popular = cards.stream()
                 .limit(10)
+                .collect(Collectors.toList());
+
+        List<SectorSummaryDTO> sectorSummaries = sectorChanges.entrySet().stream()
+                .map(entry -> {
+                    double avg = entry.getValue().stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
+                    return SectorSummaryDTO.builder()
+                            .name(entry.getKey())
+                            .stockCount(entry.getValue().size())
+                            .changePercent(Math.round(avg * 100.0) / 100.0)
+                            .build();
+                })
+                .sorted(Comparator.comparing(SectorSummaryDTO::getChangePercent).reversed())
                 .collect(Collectors.toList());
 
         return StockExploreResponseDTO.builder()
@@ -268,6 +232,11 @@ public class StockService {
                 .topGainers(topGainers)
                 .topLosers(topLosers)
                 .mostActive(mostActive)
+                .sectors(sectorSummaries)
+                .latestTradingDay(latestDate != null ? latestDate.toString() : null)
+                .universeSize(cards.size())
+                .advancers(advancers)
+                .decliners(decliners)
                 .build();
     }
 }

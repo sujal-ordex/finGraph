@@ -13,8 +13,8 @@ import StockCompare from './pages/StockCompare';
 import CompareBasket from './components/CompareBasket';
 import Portfolio from './pages/Portfolio';
 import RiskAnalysis from './pages/RiskAnalysis';
-
 import FinGraphAnalysis from './pages/FinGraphAnalysis';
+import MarketGraph from './pages/MarketGraph';
 
 function App() {
   return (
@@ -26,9 +26,10 @@ function App() {
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
             <Route path="/oauth2/redirect" element={<OAuth2RedirectHandler />} />
-            
+
             <Route element={<ProtectedRoute />}>
               <Route path="/explore" element={<StockResearch />} />
+              <Route path="/market-graph" element={<MarketGraph />} />
               <Route path="/stocks/:symbol" element={<StockDetail />} />
               <Route path="/compare" element={<StockCompare />} />
               <Route path="/dashboard" element={<Dashboard />} />

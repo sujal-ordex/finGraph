@@ -8,7 +8,6 @@ import com.fingraph.FinGraph.dto.RiskHoldingDTO;
 import com.fingraph.FinGraph.dto.StockQuoteDTO;
 import com.fingraph.FinGraph.entity.Holding;
 import com.fingraph.FinGraph.entity.Portfolio;
-import com.fingraph.FinGraph.entity.Stock;
 import com.fingraph.FinGraph.entity.StockPrice;
 import com.fingraph.FinGraph.entity.User;
 import org.springframework.beans.factory.annotation.Value;
@@ -30,8 +29,8 @@ public class RiskAnalysisService {
     private final CorrelationService correlationService;
     private final StockService stockService;
 
-    @Value("${fingraph.risk-free-rate:0.05}")
-    private double riskFreeRate;
+    @Value("${fingraph.risk-free-rate:0.065}")
+    private double riskFreeRate = 0.065;
 
     public RiskAnalysisService(PortfolioDAO portfolioDAO, HoldingDAO holdingDAO,
                                StockPriceDAO stockPriceDAO, CorrelationService correlationService,
@@ -45,11 +44,9 @@ public class RiskAnalysisService {
 
     @Transactional(readOnly = true)
     public RiskAnalysisResponse analyzePortfolio(Long portfolioId, User user, String period) {
-        // 1. Verify ownership
         Portfolio portfolio = portfolioDAO.findByIdAndUser(portfolioId, user)
                 .orElseThrow(() -> new RuntimeException("Portfolio not found or unauthorized"));
 
-        // 2. Get Holdings
         List<Holding> holdings = holdingDAO.findByPortfolioId(portfolioId);
         if (holdings == null || holdings.isEmpty()) {
             return RiskAnalysisResponse.builder()
@@ -60,42 +57,41 @@ public class RiskAnalysisService {
                     .build();
         }
 
-        // 3. Current Prices & Total Value
-        Map<String, Double> currentPrices = new HashMap<>();
         Map<String, Double> allocations = new HashMap<>();
         double totalPortfolioValue = 0.0;
 
         for (Holding holding : holdings) {
             String symbol = holding.getStock().getSymbol();
             StockQuoteDTO quote = stockService.getCurrentQuote(holding.getStock());
-            double price = quote.getPrice();
-            currentPrices.put(symbol, price);
+            double price = (quote != null && quote.getPrice() != null)
+                    ? quote.getPrice()
+                    : holding.getAverageBuyPrice().doubleValue();
             double holdingValue = holding.getQuantity() * price;
-            allocations.put(symbol, holdingValue);
+            allocations.put(symbol, allocations.getOrDefault(symbol, 0.0) + holdingValue);
             totalPortfolioValue += holdingValue;
         }
 
-        // Calculate Allocation %
         for (Map.Entry<String, Double> entry : allocations.entrySet()) {
             allocations.put(entry.getKey(), totalPortfolioValue > 0 ? entry.getValue() / totalPortfolioValue : 0.0);
         }
 
-        // 4. Fetch Historical Data
         LocalDate startDate = getStartDateForPeriod(period);
         Map<String, Map<LocalDate, Double>> priceSeriesMap = new HashMap<>();
         for (Holding holding : holdings) {
             String symbol = holding.getStock().getSymbol();
             List<StockPrice> prices = stockPriceDAO.findByStockIdAndPriceDateGreaterThanEqualOrderByPriceDateAsc(
                     holding.getStock().getId(), startDate);
-            
+
             Map<LocalDate, Double> pMap = new HashMap<>();
             for (StockPrice sp : prices) {
-                pMap.put(sp.getPriceDate(), sp.getClosePrice());
+                Double effectivePrice = sp.getAdjustedClose() != null ? sp.getAdjustedClose() : sp.getClosePrice();
+                if (effectivePrice != null && effectivePrice > 0) {
+                    pMap.put(sp.getPriceDate(), effectivePrice);
+                }
             }
             priceSeriesMap.put(symbol, pMap);
         }
 
-        // Find Common Dates
         Set<LocalDate> commonDates = null;
         for (String sym : priceSeriesMap.keySet()) {
             Set<LocalDate> dates = priceSeriesMap.get(sym).keySet();
@@ -118,7 +114,6 @@ public class RiskAnalysisService {
         List<LocalDate> sortedDates = new ArrayList<>(commonDates);
         Collections.sort(sortedDates);
 
-        // 5. Asset Returns & Volatility
         Map<String, List<Double>> assetReturns = new HashMap<>();
         Map<String, Double> assetVolatility = new HashMap<>();
         Map<String, Double> assetTotalReturn = new HashMap<>();
@@ -126,7 +121,7 @@ public class RiskAnalysisService {
         for (String sym : priceSeriesMap.keySet()) {
             List<Double> rets = new ArrayList<>();
             Map<LocalDate, Double> pMap = priceSeriesMap.get(sym);
-            
+
             double firstPrice = pMap.get(sortedDates.get(0));
             double lastPrice = pMap.get(sortedDates.get(sortedDates.size() - 1));
             assetTotalReturn.put(sym, (lastPrice - firstPrice) / firstPrice);
@@ -137,19 +132,16 @@ public class RiskAnalysisService {
                 rets.add((curr - prev) / prev);
             }
             assetReturns.put(sym, rets);
-            
-            double stdDev = calculateStdDev(rets);
-            // Annualize volatility
+
+            double stdDev = calculateSampleStdDev(rets);
             assetVolatility.put(sym, stdDev * Math.sqrt(252));
         }
 
-        // 6. Portfolio Return
         double portfolioTotalReturn = 0.0;
         for (String sym : assetTotalReturn.keySet()) {
             portfolioTotalReturn += allocations.get(sym) * assetTotalReturn.get(sym);
         }
 
-        // 7. Portfolio Volatility & Daily Returns
         List<Double> portfolioDailyReturns = new ArrayList<>();
         for (int i = 0; i < sortedDates.size() - 1; i++) {
             double dailyRet = 0.0;
@@ -158,15 +150,23 @@ public class RiskAnalysisService {
             }
             portfolioDailyReturns.add(dailyRet);
         }
-        
-        double portStdDev = calculateStdDev(portfolioDailyReturns);
+
+        double portStdDev = calculateSampleStdDev(portfolioDailyReturns);
         double portfolioVolatility = portStdDev * Math.sqrt(252);
 
-        // 8. Maximum Drawdown
+        // Compound annualized return from the daily portfolio return series for Sharpe consistency
+        double compoundedFactor = 1.0;
+        for (double dRet : portfolioDailyReturns) {
+            compoundedFactor *= (1.0 + dRet);
+        }
+        int tradingDays = portfolioDailyReturns.size();
+        double annualizedReturn = (tradingDays > 0 && compoundedFactor > 0)
+                ? Math.pow(compoundedFactor, 252.0 / tradingDays) - 1.0
+                : 0.0;
+
         double maxDrawdown = 0.0;
         double runningPeak = 100.0;
         double currentValue = 100.0;
-        
         for (double dRet : portfolioDailyReturns) {
             currentValue = currentValue * (1 + dRet);
             if (currentValue > runningPeak) {
@@ -178,22 +178,19 @@ public class RiskAnalysisService {
             }
         }
 
-        // 9. Sharpe Ratio
-        // Using Annualized Return? If 1Y, totalReturn is annualized.
-        // Let's assume period scales or just use totalReturn.
-        double sharpeRatio = portfolioVolatility > 0 ? 
-                (portfolioTotalReturn - riskFreeRate) / portfolioVolatility : 0.0;
+        // Sharpe ratio uses annualized return, annualized risk-free rate, and annualized volatility
+        double sharpeRatio = portfolioVolatility > 0
+                ? (annualizedReturn - riskFreeRate) / portfolioVolatility
+                : 0.0;
 
-        // 10. Correlation Matrix (reuse service)
         Map<String, Map<String, Double>> correlationMatrix = correlationService.calculateCorrelationMatrix(priceSeriesMap);
 
-        // Build Response
         List<RiskHoldingDTO> holdingDTOs = holdings.stream().map(h -> {
             String sym = h.getStock().getSymbol();
             return RiskHoldingDTO.builder()
                     .symbol(sym)
-                    .allocation(roundToTwo(allocations.get(sym) * 100)) // percentage
-                    .volatility(roundToTwo(assetVolatility.get(sym) * 100)) // percentage
+                    .allocation(roundToTwo(allocations.get(sym) * 100))
+                    .volatility(roundToTwo(assetVolatility.get(sym) * 100))
                     .dataAvailable(true)
                     .build();
         }).collect(Collectors.toList());
@@ -204,6 +201,7 @@ public class RiskAnalysisService {
                 .hasHoldings(true)
                 .message("Success")
                 .portfolioReturn(roundToTwo(portfolioTotalReturn * 100))
+                .annualizedReturn(roundToTwo(annualizedReturn * 100))
                 .portfolioVolatility(roundToTwo(portfolioVolatility * 100))
                 .maximumDrawdown(roundToTwo(maxDrawdown * 100))
                 .sharpeRatio(roundToTwo(sharpeRatio))
@@ -226,13 +224,13 @@ public class RiskAnalysisService {
         }
     }
 
-    private double calculateStdDev(List<Double> returns) {
-        if (returns == null || returns.isEmpty()) return 0.0;
+    private double calculateSampleStdDev(List<Double> returns) {
+        if (returns == null || returns.size() < 2) return 0.0;
         double mean = returns.stream().mapToDouble(Double::doubleValue).average().orElse(0.0);
-        double variance = returns.stream()
+        double sumSquaredDiffs = returns.stream()
                 .mapToDouble(r -> Math.pow(r - mean, 2))
-                .average().orElse(0.0);
-        return Math.sqrt(variance);
+                .sum();
+        return Math.sqrt(sumSquaredDiffs / (returns.size() - 1));
     }
 
     private BigDecimal roundToTwo(double value) {
